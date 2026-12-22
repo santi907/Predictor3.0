@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Exportar historial — Visión Verde</title>
+<title>Exportar historial — Pizarra Futbolera</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -44,7 +44,7 @@
       </div>
       <div class="field">
         <label for="cantidad">Cantidad máxima de partidos</label>
-        <input type="number" id="cantidad" value="60" min="10" max="200">
+        <input type="number" id="cantidad" value="200" min="10" max="200">
       </div>
       <button id="btn" class="btn-primary">Exportar</button>
       <div id="log"></div>
@@ -73,7 +73,7 @@ for (const [key, liga] of Object.entries(LIGAS)) {
 }
 
 const hoy = new Date();
-const hace90 = new Date(hoy.getTime() - 90 * 24 * 60 * 60 * 1000);
+const hace90 = new Date(hoy.getTime() - 240 * 24 * 60 * 60 * 1000);
 hastaInput.value = hoy.toISOString().slice(0, 10);
 desdeInput.value = hace90.toISOString().slice(0, 10);
 
@@ -109,7 +109,7 @@ btn.addEventListener('click', async () => {
   try {
     const leagueKey = ligaSelect.value;
     const liga = LIGAS[leagueKey];
-    const maxPartidos = Math.min(200, Math.max(1, +cantidadInput.value || 60));
+    const maxPartidos = Math.min(200, Math.max(1, +cantidadInput.value || 200));
 
     log(`Resolviendo id de Bzzoiro para ${liga.name}...`);
     const pais = BZZOIRO_COUNTRY[leagueKey];
@@ -127,19 +127,26 @@ btn.addEventListener('click', async () => {
     log(`✅ Liga resuelta: id ${bzzoiroId}`);
 
     log('Buscando partidos ya jugados...');
+    // Se traen todas las páginas de la ventana y recién ahí se ordena por fecha:
+    // antes se cortaba al llegar al máximo y, si la API devolvía lo más viejo
+    // primero, el historial quedaba sin los partidos más recientes.
+    const vistos = new Set();
     const eventos = [];
     let offset = 0;
-    while (eventos.length < maxPartidos) {
+    while (eventos.length < 800) {
       const data = await fetchAPI(
         `/events/?league_id=${bzzoiroId}&status=finished&date_from=${desdeInput.value}&date_to=${hastaInput.value}&limit=50&offset=${offset}`
       );
       const results = data.results || [];
-      eventos.push(...results);
+      for (const ev of results) {
+        if (!vistos.has(ev.id)) { vistos.add(ev.id); eventos.push(ev); }
+      }
       if (!data.next || results.length === 0) break;
       offset += 50;
       await sleep(150);
     }
-    const finales = eventos.slice(0, maxPartidos);
+    eventos.sort((a, b) => String(b.event_date || '').localeCompare(String(a.event_date || '')));
+    const finales = eventos.slice(0, maxPartidos).reverse(); // los N más recientes, en orden cronológico
     log(`✅ ${finales.length} partidos encontrados. Trayendo corners y cuotas de cada uno...`);
 
     const partidos = [];

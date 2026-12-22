@@ -17,6 +17,10 @@
   --text-dim: #8b95a5;
   --text-faint: #5a6474;
 
+  /* Alias */
+  --chalk: var(--text);
+  --chalk-dim: var(--text-dim);
+
   /* Acentos */
   --green: #00d97e;
   --green-soft: rgba(0, 217, 126, 0.12);
@@ -76,7 +80,6 @@ body {
   padding: 0 0 32px;
 }
 
-/* Ocultar el SVG decorativo del hero */
 .hero .corner-graphic {
   display: none;
 }
@@ -188,6 +191,8 @@ body {
 
 input[type="password"],
 input[type="text"],
+input[type="number"],
+input[type="date"],
 input[type="file"],
 select {
   width: 100%;
@@ -331,6 +336,13 @@ button:disabled,
   border-color: #3a4556;
 }
 
+/* NUEVO: Tarjeta destacada para los Mejores Picks */
+.card-destacada {
+  background: linear-gradient(180deg, rgba(0, 217, 126, 0.08) 0%, var(--surface) 100%);
+  border: 1px solid rgba(0, 217, 126, 0.3);
+  box-shadow: 0 4px 20px rgba(0, 217, 126, 0.05);
+}
+
 .card h3 {
   font-size: 0.9rem;
   font-weight: 600;
@@ -390,22 +402,23 @@ button:disabled,
 }
 
 /* ============================================================================
-   Barra semáforo
+   Barra semáforo (ACTUALIZADA)
    ========================================================================== */
 
 .semaforo-track {
   width: 100%;
-  height: 4px;
+  height: 8px; /* Antes 4px */
   background: var(--bg-2);
-  border-radius: 2px;
+  border-radius: 4px;
   overflow: hidden;
+  margin-top: 6px;
   position: relative;
 }
 
 .semaforo-fill {
   height: 100%;
-  border-radius: 2px;
-  transition: width var(--t);
+  border-radius: 4px;
+  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
 }
 
@@ -413,7 +426,7 @@ button:disabled,
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25));
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2));
   pointer-events: none;
 }
 
@@ -597,4 +610,115 @@ button:disabled,
   .card.pick-card {
     animation: none;
   }
+}
+
+/* ============================================================================
+   Cuota de la casa por pick (EV)
+   ========================================================================== */
+
+.odds-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.odds-line input.odds-input {
+  width: 110px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.odds-line .ev-out {
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 600;
+}
+
+/* ============================================================================
+   NUEVAS CLASES (Mejoras Visuales)
+   ========================================================================== */
+
+/* 1. Grid de 2 columnas para Goles y Córners */
+.markets-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+@media (max-width: 480px) {
+  .markets-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+/* 2. Badge para la Cuota Justa */
+.badge-justa {
+  display: inline-block;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.65rem;
+  background: rgba(255, 183, 0, 0.15);
+  color: var(--yellow);
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-left: 8px;
+  vertical-align: middle;
+  border: 1px solid rgba(255, 183, 0, 0.3);
+  font-weight: 500;
+}
+
+/* 3. Puntitos de colores para reemplazar emojis */
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.dot-green { background: var(--green); box-shadow: 0 0 6px rgba(0, 217, 126, 0.5); }
+.dot-yellow { background: var(--yellow); }
+.dot-red { background: var(--red); }
+
+/* 4. Encabezado del partido (Match Header) */
+.match-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin-bottom: 16px;
+}
+.match-team {
+  text-align: center;
+  flex: 1;
+}
+.match-team-name {
+  font-weight: 600;
+  font-size: 1.1rem;
+  color: var(--text);
+  line-height: 1.2;
+}
+.match-team-role {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 4px;
+}
+.match-vs {
+  font-family: 'Anton', sans-serif;
+  font-size: 1.5rem;
+  color: var(--line);
+  padding: 0 16px;
+}
+@media (max-width: 480px) {
+  .match-team-name { font-size: 0.95rem; }
+  .match-vs { font-size: 1.2rem; padding: 0 10px; }
 }

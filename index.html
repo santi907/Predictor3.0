@@ -4,6 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Suertudo — Simulador de córners y resultados</title>
+
+  <!-- CONFIGURACIÓN PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#00d97e">
+  <link rel="icon" href="icono.png" type="image/png">
+  <!-- FIN CONFIGURACIÓN PWA -->
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -63,6 +70,10 @@
       <h2 class="panel-title">Mantenimiento y Auditoría</h2>
       <div class="tools-list">
         <a href="backtest.html">🎯 Backtest contra partidos reales</a>
+        <a href="walkforward.html">🧭 Walk-forward (backtest sin trampa)</a>
+        <a href="analizar-liga.html">🔬 Analizar liga (mover de rojo a amarillo)</a>
+        <a href="registro.html">📝 Registro de predicciones (prueba real)</a>
+        <a href="dashboard.html">📊 Dashboard de rendimiento</a>
         <a href="recalcular-ratings.html">📈 Recalcular ratings por forma reciente</a>
         <a href="verificar-equipos.html">🔍 Verificar equipos al día</a>
         <a href="probar-cuotas.html">💰 Probar acceso a cuotas reales</a>
@@ -73,5 +84,16 @@
   </div>
 
   <script type="module" src="app.js"></script>
+
+  <!-- REGISTRO DEL SERVICE WORKER -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(reg => console.log('SW registrado correctamente'))
+          .catch(err => console.log('Error al registrar SW:', err));
+      });
+    }
+  </script>
 </body>
 </html>
