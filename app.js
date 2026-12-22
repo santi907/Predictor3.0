@@ -1,4 +1,9 @@
 // app.js
+// v2: motor de predicción actualizado (mismo que usa Pizarra Analítica):
+//     ratings aprendidos del historial + ponderación por recencia, ratings de
+//     córners propios, whitelist de mercados exacta (picks.js), aviso cuando
+//     falta rating de algún equipo. Se saca el blending modelo+ML de Bzzoiro
+//     (el motor nuevo ya no lo hace; el ML queda solo de referencia).
 import { LIGAS } from './leagues.js';
 import { simulateMatch, getTeamsForLeague } from './model.js';
 import { AutoCalibrate } from './auto-calibrate.js';
@@ -215,6 +220,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderPicksCard(data, ligaKey) {
+    if (data.sinRating && data.sinRating.length > 0) {
+      return `<div class="card" style="border:2px solid var(--yellow);"><h3 style="color:var(--yellow);">⚠️ Sin rating para: ${data.sinRating.join(', ')}</h3><p style="color:var(--chalk-dim); margin:8px 0 0; font-size:0.9rem;">No se recomiendan picks: el modelo usaría "equipo promedio" para uno de los dos.</p></div>`;
+    }
     const picks = generarPicks(data, ligaKey);
     const config = getBettingConfig(ligaKey);
     const umbrales = textoUmbrales(ligaKey);
@@ -232,10 +240,14 @@ document.addEventListener('DOMContentLoaded', () => {
     return `<div class="card" style="border:2px solid var(--green);"><h3>🎯 Mejores picks <small>(${picks.length})</small></h3>${filas}<p style="color:var(--chalk-dim); margin:10px 0 0; font-size:0.72rem;">${umbrales}</p></div>`;
   }
 
-  function displayResults(data, ligaKey) {
-    const compareRow = (label, own, ml, blended) => `<div class="compare-row"><span>${label}</span>${gridProb(own)}${gridProb(ml)}${gridProb(blended)}</div>`;
-
-    const comparisonCard = data.bzzoiroML ? `<div class="card"><h3>Tu modelo vs. Bzzoiro ML${data.bzzoiroML.confidence != null ? ` <small>(confianza ${(data.bzzoiroML.confidence * 100).toFixed(0)}%)</small>` : ''}</h3>${data.blended ? `<div class="compare-row compare-head"><span></span><span>Poisson</span><span>Bzzoiro ML</span><span>Promedio</span></div>${compareRow('Local', data.resultProbs.local, data.bzzoiroML.resultProbs.local, data.blended.resultProbs.local)}${compareRow('Empate', data.resultProbs.empate, data.bzzoiroML.resultProbs.empate, data.blended.resultProbs.empate)}${compareRow('Visitante', data.resultProbs.visitante, data.bzzoiroML.resultProbs.visitante, data.blended.resultProbs.visitante)}${compareRow('Over 1.5', data.over15, data.bzzoiroML.over15, data.blended.over15)}${compareRow('Over 2.5', data.over25, data.bzzoiroML.over25, data.blended.over25)}${compareRow('BTTS', data.btts, data.bzzoiroML.btts, data.blended.btts)}` : `<div class="compare-row"><span>Datos ML parciales.</span></div>`}</div>` : '';
+  function displayResults(data, ligaKey) {    const comparisonCard = data.bzzoiroML
+      ? `<div class="card"><h3>🤖 ML de Bzzoiro <small>(solo referencia, no entra en los picks)</small></h3>
+          <div class="compare-row"><span>Local / Empate / Visitante</span><span class="grid-plain">${fmt(data.bzzoiroML.resultProbs.local)}% · ${fmt(data.bzzoiroML.resultProbs.empate)}% · ${fmt(data.bzzoiroML.resultProbs.visitante)}%</span></div>
+          <div class="compare-row"><span>Over 2.5</span><span class="grid-plain">${data.bzzoiroML.over25 != null ? fmt(data.bzzoiroML.over25) + '%' : '—'}</span></div>
+          <div class="compare-row"><span>BTTS Sí</span><span class="grid-plain">${data.bzzoiroML.btts != null ? fmt(data.bzzoiroML.btts) + '%' : '—'}</span></div>
+          ${data.bzzoiroML.confidence != null ? `<div class="compare-row"><span>Confianza</span><span class="grid-plain">${fmt(data.bzzoiroML.confidence * 100)}%</span></div>` : ''}
+        </div>`
+      : '';
 
     const picksCard = renderPicksCard(data, ligaKey);
 

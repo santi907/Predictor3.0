@@ -415,6 +415,11 @@ export const TEAM_STRENGTH_DB = {
   }
 };
 
+// Alias de nombres de equipo (ej. "PSG" -> "Paris Saint-Germain") para que
+// buscarEquipoEn() los resuelva antes de caer al match difuso por tokens.
+// Vacío por ahora — se puede ir completando liga por liga.
+export const TEAM_ALIASES = {};
+
 export const HOME_ADVANTAGE = {
   "PL": 1.078, "BL1": 1.185, "SA": 1.087, "PD": 1.419, "FL1": 1.203,
   "DED": 1.113, "BSA": 1.317, "ELC": 1.142, "JPL": 1.085, "MXL": 1.281,
@@ -434,7 +439,7 @@ export const DIXON_COLES_RHO = {
   "default": -0.100
 };
 
-export const PLATT_PARAMS = { goals15: { A: 0.951, B: -0.038 }, goals25: { A: 0.933, B: -0.055 }, goals35: { A: 0.933, B: -0.055 }, btts: { A: 0.956, B: -0.034 }, corners: { A: 0.970, B: -0.022 }, goals_ht05: { A: 0.960, B: -0.030 }, goals_ht15: { A: 0.938, B: -0.048 }, resultado: { A: 0.918, B: -0.068 } };
+export const PLATT_PARAMS = { goals15: { A: 0.951, B: -0.038 }, goals25: { A: 0.933, B: -0.055 }, goals35: { A: 0.933, B: -0.055 }, goals45: { A: 0.940, B: -0.045 }, btts: { A: 0.956, B: -0.034 }, corners: { A: 0.970, B: -0.022 }, goals_ht05: { A: 0.960, B: -0.030 }, goals_ht15: { A: 0.938, B: -0.048 }, resultado: { A: 0.918, B: -0.068 } };
 
 export const CORNER_HOME_BIAS = 1.12;
 
@@ -484,8 +489,50 @@ export const GOALS_AVG_PRIOR_MATCHES = 20;
 
 export const ML_MAX_WEIGHT = 0.6;
 
+export const RATINGS_PRIOR_JUEGOS = 6;
+export const RATINGS_HALFLIFE_DIAS = 60;
+export const CORNER_PRIOR_MATCHES = 20;
+
+export const CORNER_RATINGS_PRIOR_JUEGOS = 8;
+export const CORNER_RATINGS_HALFLIFE_DIAS = 90;
+
+export const CALIB_HALFLIFE_DIAS = 90;
+
+export const KELLY_FRACTION = 0.25;
+export const STAKE_MAX_PCT = 3;
+
 export const FILTRO_EV = 1.05;
 export const SHRINK_ALPHA = 0.15;
+
+export const FILTRO_EV_POR_MERCADO = {
+  '1X2': 1.07,
+  '1X': 1.04,
+  'X2': 1.04,
+  'Over 1.5': 1.10,
+  'Over 2.5': 1.05,
+  'Over 3.5': 1.07,
+  'Under 1.5': 1.10,
+  'Under 2.5': 1.08,
+  'Under 3.5': 1.08,
+  'BTTS Sí': 1.06,
+  'BTTS No': 1.10,
+  'Córners': 1.10,
+  'default': 1.05,
+};
+
+export function getFiltroEV(mercado) {
+  return FILTRO_EV_POR_MERCADO[mercado] ?? FILTRO_EV_POR_MERCADO.default;
+}
+
+// Calibración walk-forward activada por defecto en las 29 ligas: a diferencia
+// de Pizarra, acá todavía no se corrió walkforward.js para ninguna, así que no
+// hay evidencia de que convenga apagarla en ninguna. Si en el futuro se corre
+// walk-forward y se ve que empeora en alguna, se agrega su key en false acá.
+export const CALIBRACION_POR_LIGA = {};
+
+export function usaCalibracion(leagueKey) {
+  return CALIBRACION_POR_LIGA[leagueKey] !== false;
+}
 
 // Umbrales por liga. CPA ahora con umbral1x2=50 y umbralGoles=60 (era 55/65).
 // Córners todos a 75 (evita spam).
