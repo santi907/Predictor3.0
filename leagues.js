@@ -43,7 +43,7 @@ export const LIGAS = {
   "T1L": { "name": "🇹🇷 Trendyol 1. Lig (TURQUIA)", "goalsAvg": 2.75, "cornAvg": 9.4, "cornR": 17, "markets": { "goles": true, "btts": true, "corn": false }, "betting": { "status": "red" } },
   "J1L": { "name": "🇯🇵 J1 League (Japón)", "goalsAvg": 2.60, "cornAvg": 9.3, "cornR": 17, "markets": { "goles": true, "btts": true, "corn": false }, "betting": { "status": "red" } },
   "ALM": { "name": "🇦🇺 A-League Men (Australia)", "goalsAvg": 2.58, "cornAvg": 9.5, "cornR": 17, "markets": { "goles": true, "btts": true, "corn": false }, "betting": { "status": "red" } },
-  "TSL": { "name": "🇹🇷 Trendyol Super Lig (TURQUIA)", "goalsAvg": 2.90, "cornAvg": 9.6, "cornR": 17, "markets": { "goles": true, "btts": true, "corn": false }, "betting": { "status": "red" } },
+  "IDN": { "name": "🇮🇩 Liga 1 (Indonesia)", "goalsAvg": 2.75, "cornAvg": 9.4, "cornR": 17, "markets": { "goles": true, "btts": true, "corn": false }, "betting": { "status": "red" } },
   "CPL": { "name": "🇧🇪 Challenger Pro League (Bélgica)", "goalsAvg": 2.60, "cornAvg": 9.6, "cornR": 17, "markets": { "goles": true, "btts": true, "corn": false }, "betting": { "status": "red" } }
 };
 
@@ -421,6 +421,26 @@ export const TEAM_STRENGTH_DB = {
     "Internacional de Bogotá": { "atk": 0.959, "def": 1.406 }, "Junior Barranquilla": { "atk": 1.183, "def": 0.96 },
     "Millonarios": { "atk": 1.161, "def": 0.706 }, "Once Caldas": { "atk": 0.914, "def": 1.035 }
   },
+    "IDN": {
+    "Arema FC": { "atk": 0.96, "def": 1.06 },
+    "Bali United": { "atk": 1.14, "def": 0.95 },
+    "Barito Putera": { "atk": 0.90, "def": 1.10 },
+    "Borneo FC": { "atk": 1.18, "def": 0.90 },
+    "Dewa United": { "atk": 1.08, "def": 1.00 },
+    "Madura United": { "atk": 0.98, "def": 1.06 },
+    "Malut United": { "atk": 0.95, "def": 1.04 },
+    "Persebaya Surabaya": { "atk": 1.08, "def": 0.94 },
+    "Persib Bandung": { "atk": 1.24, "def": 0.86 },
+    "Persija Jakarta": { "atk": 1.12, "def": 0.94 },
+    "Persik Kediri": { "atk": 0.98, "def": 1.03 },
+    "Persis Solo": { "atk": 0.92, "def": 1.08 },
+    "Persita Tangerang": { "atk": 0.90, "def": 1.06 },
+    "PSBS Biak": { "atk": 0.94, "def": 1.08 },
+    "PSIS Semarang": { "atk": 0.88, "def": 1.10 },
+    "PSM Makassar": { "atk": 1.06, "def": 0.93 },
+    "PSS Sleman": { "atk": 0.86, "def": 1.12 },
+    "Semen Padang": { "atk": 0.82, "def": 1.16 }
+  },
   // [NUEVO] Fuerza calculada de la tabla real 2026-27 (16 fechas jugadas, fuente Wikipedia).
   "TSL": {
     "Galatasaray": { "atk": 1.586, "def": 0.835 }, "Beşiktaş": { "atk": 1.670, "def": 0.751 },
@@ -459,29 +479,7 @@ export const TEAM_STRENGTH_DB = {
     "Avispa Fukuoka": { "atk": 1.0, "def": 1.0 }, "Mito HollyHock": { "atk": 1.0, "def": 1.0 },
     "V-Varen Nagasaki": { "atk": 1.0, "def": 1.0 }, "JEF United Chiba": { "atk": 1.0, "def": 1.0 }
   },
-  "TSL": {
-    "Adana Demirspor": { "atk": 0.85, "def": 1.16 },
-    "Alanyaspor": { "atk": 0.96, "def": 1.06 },
-    "Antalyaspor": { "atk": 0.94, "def": 1.08 },
-    "Beşiktaş": { "atk": 1.18, "def": 0.92 },
-    "Bodrum FK": { "atk": 0.80, "def": 1.18 },
-    "Çaykur Rizespor": { "atk": 0.95, "def": 1.08 },
-    "Eyüpspor": { "atk": 1.02, "def": 1.02 },
-    "Fenerbahçe": { "atk": 1.32, "def": 0.84 },
-    "Galatasaray": { "atk": 1.35, "def": 0.82 },
-    "Gaziantep FK": { "atk": 0.88, "def": 1.12 },
-    "Göztepe": { "atk": 0.98, "def": 1.05 },
-    "Hatayspor": { "atk": 0.82, "def": 1.17 },
-    "İstanbul Başakşehir": { "atk": 1.10, "def": 0.97 },
-    "Kasımpaşa": { "atk": 1.00, "def": 1.08 },
-    "Kayserispor": { "atk": 0.87, "def": 1.13 },
-    "Konyaspor": { "atk": 0.90, "def": 1.10 },
-    "Samsunspor": { "atk": 1.04, "def": 1.00 },
-    "Sivasspor": { "atk": 0.92, "def": 1.09 },
-    "Trabzonspor": { "atk": 1.15, "def": 0.94 }
-  },
-  // [NUEVO] Plantel confirmado (12 clubes, sin Western United), fuerza neutra: sin backtest todavía.
-  "ALM": {
+   "ALM": {
     "Adelaide United": { "atk": 1.0, "def": 1.0 }, "Auckland FC": { "atk": 1.0, "def": 1.0 },
     "Brisbane Roar": { "atk": 1.0, "def": 1.0 }, "Central Coast Mariners": { "atk": 1.0, "def": 1.0 },
     "Macarthur FC": { "atk": 1.0, "def": 1.0 }, "Melbourne City": { "atk": 1.0, "def": 1.0 },
@@ -513,7 +511,7 @@ export const HOME_ADVANTAGE = {
   "LIB": 1.25, "MLS": 1.303, "BSB": 1.435, "PPT": 1.373, "EKS": 1.229,
   "SPL": 1.165, "CDR": 1.2, "SPFL": 1.25, "SD2": 1.25, "UCL": 1.2,
   "UEL": 1.2, "COPPAITALIA": 1.2, "ABL": 1.439, "ARG": 1.196, "CPA": 1.263,
-  "ELITE": 1.285, "ALLSV": 1.093, "NPLQLD": 1.25, "SUI1": 1.05, "TSL": 1.28,
+  "ELITE": 1.285, "ALLSV": 1.093, "NPLQLD": 1.25, "SUI1": 1.05, "IDN": 1.32,
   "TSL": 1.25, "T1L": 1.25, "J1L": 1.20, "ALM": 1.20, "CPL": 1.25
 };
 
@@ -523,7 +521,7 @@ export const DIXON_COLES_RHO = {
   "LIB": -0.088, "MLS": -0.070, "BSB": -0.092, "PPT": -0.080, "EKS": -0.085,
   "SPL": -0.075, "CDR": -0.050, "SPFL": -0.080, "SD2": -0.085, "UCL": -0.070,
   "UEL": -0.078, "COPPAITALIA": -0.090, "ABL": -0.058, "ARG": -0.070, "CPA": -0.095,
-  "ELITE": -0.080, "ALLSV": -0.080, "NPLQLD": -0.100, "SUI1": -0.090, "TSL": -0.085,
+  "ELITE": -0.080, "ALLSV": -0.080, "NPLQLD": -0.100, "SUI1": -0.090, "IDN": -0.085,
   "TSL": -0.085, "T1L": -0.090, "J1L": -0.085, "ALM": -0.090, "CPL": -0.085,
   "default": -0.100
 };
@@ -559,8 +557,8 @@ export const BZZOIRO_COUNTRY = {
   ABL: 'Austria',
   ARG: 'Argentina',
   CPA: 'Colombia',
-  TSL: 'Turkey', T1L: 'Turkey',
   J1L: 'Japan',
+  IDN: 'Indonesia',
   ALM: 'Australia',
   CPL: 'Belgium'
 };
@@ -644,6 +642,7 @@ export const UMBRALES_POR_LIGA = {
   JPL: { umbral1x2: 45, umbralGoles: 60, umbralCorners: 75, umbralBtss: 60, cornersVisitante: false },
   BL1: { umbral1x2: 45, umbralGoles: 60, umbralCorners: 75, umbralBtss: 60, cornersVisitante: false },
   TSL: { umbral1x2: 45, umbralGoles: 60, umbralCorners: 75, umbralBtss: 60, cornersVisitante: false },
+  IDN: { umbral1x2: 45, umbralGoles: 60, umbralCorners: 75, umbralBtss: 60, cornersVisitante: false },
   SUI1: { umbral1x2: 45, umbralGoles: 60, umbralCorners: 75, umbralBtss: 60, cornersVisitante: false },
   DEFAULT: { umbral1x2: 45, umbralGoles: 60, umbralCorners: 75, umbralBtss: 60, cornersVisitante: true },
 };
