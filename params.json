@@ -1,0 +1,341 @@
+{
+  "MLS": {
+    "v": 2,
+    "params": {
+      "homeAdvantage": 1.26,
+      "rho": -0.09,
+      "goalsAvg": 3.232,
+      "cornAvg": 10.25,
+      "cornerRatings": {
+        "Atlanta United": {
+          "atk": 1.003,
+          "def": 1.044,
+          "partidos": 13
+        },
+        "Austin FC": {
+          "atk": 0.97,
+          "def": 1.058,
+          "partidos": 13
+        },
+        "CF Montréal": {
+          "atk": 0.97,
+          "def": 0.965,
+          "partidos": 13
+        },
+        "Charlotte FC": {
+          "atk": 0.993,
+          "def": 1.31,
+          "partidos": 13
+        },
+        "Chicago Fire": {
+          "atk": 0.928,
+          "def": 0.89,
+          "partidos": 14
+        },
+        "Colorado Rapids": {
+          "atk": 1.032,
+          "def": 0.77,
+          "partidos": 13
+        },
+        "Columbus Crew": {
+          "atk": 1.082,
+          "def": 0.842,
+          "partidos": 12
+        },
+        "DC United": {
+          "atk": 0.989,
+          "def": 1.016,
+          "partidos": 12
+        },
+        "FC Cincinnati": {
+          "atk": 1.125,
+          "def": 0.997,
+          "partidos": 11
+        },
+        "FC Dallas": {
+          "atk": 0.924,
+          "def": 1.191,
+          "partidos": 14
+        },
+        "Houston Dynamo": {
+          "atk": 0.901,
+          "def": 0.957,
+          "partidos": 14
+        },
+        "Inter Miami CF": {
+          "atk": 0.862,
+          "def": 0.902,
+          "partidos": 13
+        },
+        "LA Galaxy": {
+          "atk": 0.975,
+          "def": 0.949,
+          "partidos": 14
+        },
+        "Los Angeles FC": {
+          "atk": 1.128,
+          "def": 1.053,
+          "partidos": 14
+        },
+        "Minnesota United": {
+          "atk": 0.995,
+          "def": 1.045,
+          "partidos": 13
+        },
+        "Nashville SC": {
+          "atk": 1.087,
+          "def": 0.876,
+          "partidos": 13
+        },
+        "New England Revolution": {
+          "atk": 1.046,
+          "def": 1.14,
+          "partidos": 14
+        },
+        "New York City FC": {
+          "atk": 0.99,
+          "def": 0.945,
+          "partidos": 13
+        },
+        "New York Red Bulls": {
+          "atk": 1.064,
+          "def": 1.018,
+          "partidos": 13
+        },
+        "Orlando City SC": {
+          "atk": 0.895,
+          "def": 1.136,
+          "partidos": 13
+        },
+        "Philadelphia Union": {
+          "atk": 1.07,
+          "def": 0.863,
+          "partidos": 13
+        },
+        "Portland Timbers": {
+          "atk": 0.937,
+          "def": 0.932,
+          "partidos": 14
+        },
+        "Real Salt Lake": {
+          "atk": 0.96,
+          "def": 1.134,
+          "partidos": 15
+        },
+        "San Diego FC": {
+          "atk": 1.024,
+          "def": 0.937,
+          "partidos": 14
+        },
+        "San Jose Earthquakes": {
+          "atk": 1.024,
+          "def": 0.94,
+          "partidos": 14
+        },
+        "Seattle Sounders FC": {
+          "atk": 1.108,
+          "def": 1.1,
+          "partidos": 14
+        },
+        "Sporting Kansas City": {
+          "atk": 0.948,
+          "def": 1.054,
+          "partidos": 14
+        },
+        "St.Louis City": {
+          "atk": 0.931,
+          "def": 1.05,
+          "partidos": 13
+        },
+        "Toronto FC": {
+          "atk": 0.864,
+          "def": 1.071,
+          "partidos": 13
+        },
+        "Vancouver Whitecaps": {
+          "atk": 1.174,
+          "def": 0.816,
+          "partidos": 14
+        }
+      }
+    },
+    "tasas": {
+      "homeRate": 0.41,
+      "drawRate": 0.325,
+      "awayRate": 0.265
+    },
+    "partidosCalibrados": 200,
+    "ultima": "2026-10-18T18:31:37.965Z",
+    "error": 0.1561800000000001
+  },
+  "CPA": {
+    "v": 2,
+    "params": {
+      "homeAdvantage": 1.36,
+      "rho": -0.07,
+      "goalsAvg": 2.532,
+      "cornAvg": 9.03
+    },
+    "tasas": {
+      "homeRate": 0.44,
+      "drawRate": 0.305,
+      "awayRate": 0.255
+    },
+    "partidosCalibrados": 200,
+    "ultima": "2026-10-11T04:10:13.588Z",
+    "error": 0.08518000000000009
+  },
+  "MXL": {
+    "v": 2,
+    "params": {
+      "homeAdvantage": 1.34,
+      "rho": -0.08,
+      "goalsAvg": 2.945,
+      "cornAvg": 9.93
+    },
+    "tasas": {
+      "homeRate": 0.475,
+      "drawRate": 0.245,
+      "awayRate": 0.28
+    },
+    "partidosCalibrados": 200,
+    "ultima": "2026-10-11T04:11:26.006Z",
+    "error": 0.05211000000000021
+  },
+  "FL1": {
+    "v": 2,
+    "params": {
+      "homeAdvantage": 1.19,
+      "rho": -0.13,
+      "goalsAvg": 2.806,
+      "cornAvg": 9.63
+    },
+    "tasas": {
+      "homeRate": 0.415,
+      "drawRate": 0.28,
+      "awayRate": 0.305
+    },
+    "partidosCalibrados": 200,
+    "ultima": "2026-10-11T04:11:47.941Z",
+    "error": 0.02233673469387748
+  },
+  "PPT": {
+    "v": 2,
+    "params": {
+      "homeAdvantage": 1.22,
+      "rho": -0.07,
+      "goalsAvg": 2.611,
+      "cornAvg": 9.55,
+      "cornerRatings": {
+        "Académico Viseu FC": {
+          "atk": 0.821,
+          "def": 1.039,
+          "partidos": 8
+        },
+        "AVS - Futebol SAD": {
+          "atk": 0.964,
+          "def": 1.114,
+          "partidos": 14
+        },
+        "Benfica": {
+          "atk": 1.408,
+          "def": 0.77,
+          "partidos": 22
+        },
+        "Casa Pia": {
+          "atk": 0.961,
+          "def": 1.184,
+          "partidos": 25
+        },
+        "CD Nacional": {
+          "atk": 1.009,
+          "def": 1.071,
+          "partidos": 22
+        },
+        "CF Estrela Amadora": {
+          "atk": 0.933,
+          "def": 1.063,
+          "partidos": 22
+        },
+        "CS Marítimo": {
+          "atk": 0.848,
+          "def": 0.978,
+          "partidos": 8
+        },
+        "Estoril Praia": {
+          "atk": 0.994,
+          "def": 1.007,
+          "partidos": 22
+        },
+        "Famalicão": {
+          "atk": 1.159,
+          "def": 0.95,
+          "partidos": 22
+        },
+        "FC Alverca": {
+          "atk": 1.043,
+          "def": 0.924,
+          "partidos": 22
+        },
+        "FC Arouca": {
+          "atk": 0.856,
+          "def": 1.082,
+          "partidos": 22
+        },
+        "FC Porto": {
+          "atk": 1.202,
+          "def": 0.855,
+          "partidos": 23
+        },
+        "Gil Vicente": {
+          "atk": 0.936,
+          "def": 1.003,
+          "partidos": 21
+        },
+        "Moreirense": {
+          "atk": 0.789,
+          "def": 1.029,
+          "partidos": 22
+        },
+        "Rio Ave": {
+          "atk": 0.959,
+          "def": 1.172,
+          "partidos": 22
+        },
+        "Santa Clara": {
+          "atk": 0.96,
+          "def": 1.056,
+          "partidos": 22
+        },
+        "Sporting Braga": {
+          "atk": 0.994,
+          "def": 0.858,
+          "partidos": 21
+        },
+        "Sporting CP": {
+          "atk": 1.061,
+          "def": 0.827,
+          "partidos": 22
+        },
+        "Tondela": {
+          "atk": 0.977,
+          "def": 1.074,
+          "partidos": 14
+        },
+        "Vitória SC": {
+          "atk": 1.1,
+          "def": 0.942,
+          "partidos": 22
+        }
+      }
+    },
+    "tasas": {
+      "homeRate": 0.42,
+      "drawRate": 0.285,
+      "awayRate": 0.295
+    },
+    "partidosCalibrados": 200,
+    "ultima": "2026-10-19T14:12:35.537Z",
+    "error": 0.08873469387755084
+  }
+}
