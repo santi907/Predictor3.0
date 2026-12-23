@@ -36,7 +36,14 @@ export const LIGAS = {
   "CDR": { "name": "🇪🇸 Copa del Rey", "goalsAvg": 2.75, "cornAvg": 9.2, "cornR": 18, "markets": { "goles": true, "btts": true, "corn": true }, "betting": { "status": "red" } },
   "NPLQLD": { "name": "🇦🇺 NPL Queensland (Australia)", "goalsAvg": 2.95, "cornAvg": 9.3, "cornR": 16, "markets": { "goles": true, "btts": true, "corn": false }, "betting": { "status": "red" } },
   "ABL": { "name": "🇦🇹 Austrian Bundesliga (Austria)", "goalsAvg": 2.85, "cornAvg": 9.8, "cornR": 17, "markets": { "goles": true, "btts": true, "corn": true }, "betting": { "status": "red" } },
-  "ARG": { "name": "🇦🇷 Liga Profesional de Fútbol", "goalsAvg": 2.15, "cornAvg": 9.1, "cornR": 18, "markets": { "goles": true, "btts": true, "corn": true }, "betting": { "status": "red" } }
+  "ARG": { "name": "🇦🇷 Liga Profesional de Fútbol", "goalsAvg": 2.15, "cornAvg": 9.1, "cornR": 18, "markets": { "goles": true, "btts": true, "corn": true }, "betting": { "status": "red" } },
+
+  // === NUEVAS (sin backtest/walk-forward todavía — status red hasta probarlas) ===
+  "TSL": { "name": "🇹🇷 Trendyol Super Lig", "goalsAvg": 2.90, "cornAvg": 9.6, "cornR": 17, "markets": { "goles": true, "btts": true, "corn": false }, "betting": { "status": "red" } },
+  "T1L": { "name": "🇹🇷 Trendyol 1. Lig", "goalsAvg": 2.75, "cornAvg": 9.4, "cornR": 17, "markets": { "goles": true, "btts": true, "corn": false }, "betting": { "status": "red" } },
+  "J1L": { "name": "🇯🇵 J1 League (Japón)", "goalsAvg": 2.60, "cornAvg": 9.3, "cornR": 17, "markets": { "goles": true, "btts": true, "corn": false }, "betting": { "status": "red" } },
+  "ALM": { "name": "🇦🇺 A-League Men (Australia)", "goalsAvg": 2.58, "cornAvg": 9.5, "cornR": 17, "markets": { "goles": true, "btts": true, "corn": false }, "betting": { "status": "red" } },
+  "CPL": { "name": "🇧🇪 Challenger Pro League (Bélgica)", "goalsAvg": 2.60, "cornAvg": 9.6, "cornR": 17, "markets": { "goles": true, "btts": true, "corn": false }, "betting": { "status": "red" } }
 };
 
 export const TEAM_STRENGTH_DB = {
@@ -412,6 +419,64 @@ export const TEAM_STRENGTH_DB = {
     "Independiente Medellín": { "atk": 1.323, "def": 0.87 }, "Independiente Santa Fe": { "atk": 1.329, "def": 0.747 },
     "Internacional de Bogotá": { "atk": 0.959, "def": 1.406 }, "Junior Barranquilla": { "atk": 1.183, "def": 0.96 },
     "Millonarios": { "atk": 1.161, "def": 0.706 }, "Once Caldas": { "atk": 0.914, "def": 1.035 }
+  },
+  // [NUEVO] Fuerza calculada de la tabla real 2026-27 (16 fechas jugadas, fuente Wikipedia).
+  "TSL": {
+    "Galatasaray": { "atk": 1.586, "def": 0.835 }, "Beşiktaş": { "atk": 1.670, "def": 0.751 },
+    "Trabzonspor": { "atk": 1.425, "def": 0.490 }, "Amedspor": { "atk": 1.586, "def": 0.793 },
+    "Fenerbahçe": { "atk": 1.629, "def": 0.626 }, "Kasımpaşa": { "atk": 0.960, "def": 0.668 },
+    "Kocaelispor": { "atk": 0.891, "def": 0.623 }, "Başakşehir": { "atk": 1.294, "def": 1.044 },
+    "Rizespor": { "atk": 0.919, "def": 1.002 }, "Göztepe": { "atk": 1.127, "def": 1.044 },
+    "Gençlerbirliği": { "atk": 0.710, "def": 1.127 }, "Konyaspor": { "atk": 0.585, "def": 0.919 },
+    "Çorum": { "atk": 1.002, "def": 1.461 }, "Erzurumspor": { "atk": 0.543, "def": 1.044 },
+    "Alanyaspor": { "atk": 0.585, "def": 1.086 }, "Samsunspor": { "atk": 0.835, "def": 1.545 },
+    "Gaziantep": { "atk": 0.501, "def": 1.169 }, "Eyüpspor": { "atk": 0.167, "def": 1.712 }
+  },
+  // [NUEVO] Plantel confirmado (fixture real 2026-27), fuerza neutra: sin backtest todavía.
+  "T1L": {
+    "Iğdır FK": { "atk": 1.0, "def": 1.0 }, "Fatih Karagümrük": { "atk": 1.0, "def": 1.0 },
+    "Pendikspor": { "atk": 1.0, "def": 1.0 }, "Batman Petrolspor": { "atk": 1.0, "def": 1.0 },
+    "Antalyaspor": { "atk": 1.0, "def": 1.0 }, "Ankara Keçiörengücü": { "atk": 1.0, "def": 1.0 },
+    "Bandırmaspor": { "atk": 1.0, "def": 1.0 }, "İstanbulspor": { "atk": 1.0, "def": 1.0 },
+    "Sarıyer": { "atk": 1.0, "def": 1.0 }, "Muğlaspor": { "atk": 1.0, "def": 1.0 },
+    "Ümraniyespor": { "atk": 1.0, "def": 1.0 }, "Mardin 1969": { "atk": 1.0, "def": 1.0 },
+    "Boluspor": { "atk": 1.0, "def": 1.0 }, "Manisa FK": { "atk": 1.0, "def": 1.0 },
+    "Vanspor FK": { "atk": 1.0, "def": 1.0 }, "Kayserispor": { "atk": 1.0, "def": 1.0 },
+    "Sivasspor": { "atk": 1.0, "def": 1.0 }, "Esenler Erokspor": { "atk": 1.0, "def": 1.0 },
+    "Bodrum FK": { "atk": 1.0, "def": 1.0 }, "Bursaspor": { "atk": 1.0, "def": 1.0 }
+  },
+  // [NUEVO] Plantel confirmado (20 clubes 2026-27), fuerza neutra: sin backtest todavía.
+  "J1L": {
+    "Kashima Antlers": { "atk": 1.0, "def": 1.0 }, "Urawa Red Diamonds": { "atk": 1.0, "def": 1.0 },
+    "Kashiwa Reysol": { "atk": 1.0, "def": 1.0 }, "FC Tokyo": { "atk": 1.0, "def": 1.0 },
+    "Tokyo Verdy": { "atk": 1.0, "def": 1.0 }, "FC Machida Zelvia": { "atk": 1.0, "def": 1.0 },
+    "Kawasaki Frontale": { "atk": 1.0, "def": 1.0 }, "Yokohama F. Marinos": { "atk": 1.0, "def": 1.0 },
+    "Shimizu S-Pulse": { "atk": 1.0, "def": 1.0 }, "Nagoya Grampus": { "atk": 1.0, "def": 1.0 },
+    "Kyoto Sanga F.C.": { "atk": 1.0, "def": 1.0 }, "Gamba Osaka": { "atk": 1.0, "def": 1.0 },
+    "Cerezo Osaka": { "atk": 1.0, "def": 1.0 }, "Vissel Kobe": { "atk": 1.0, "def": 1.0 },
+    "Fagiano Okayama": { "atk": 1.0, "def": 1.0 }, "Sanfrecce Hiroshima": { "atk": 1.0, "def": 1.0 },
+    "Avispa Fukuoka": { "atk": 1.0, "def": 1.0 }, "Mito HollyHock": { "atk": 1.0, "def": 1.0 },
+    "V-Varen Nagasaki": { "atk": 1.0, "def": 1.0 }, "JEF United Chiba": { "atk": 1.0, "def": 1.0 }
+  },
+  // [NUEVO] Plantel confirmado (12 clubes, sin Western United), fuerza neutra: sin backtest todavía.
+  "ALM": {
+    "Adelaide United": { "atk": 1.0, "def": 1.0 }, "Auckland FC": { "atk": 1.0, "def": 1.0 },
+    "Brisbane Roar": { "atk": 1.0, "def": 1.0 }, "Central Coast Mariners": { "atk": 1.0, "def": 1.0 },
+    "Macarthur FC": { "atk": 1.0, "def": 1.0 }, "Melbourne City": { "atk": 1.0, "def": 1.0 },
+    "Melbourne Victory": { "atk": 1.0, "def": 1.0 }, "Newcastle Jets": { "atk": 1.0, "def": 1.0 },
+    "Perth Glory": { "atk": 1.0, "def": 1.0 }, "Sydney FC": { "atk": 1.0, "def": 1.0 },
+    "Wellington Phoenix": { "atk": 1.0, "def": 1.0 }, "Western Sydney Wanderers": { "atk": 1.0, "def": 1.0 }
+  },
+  // [NUEVO] Formato nuevo 2026-27 (15 equipos, varios con equipo reserva/U23), fuerza neutra.
+  "CPL": {
+    "RSCA Futures": { "atk": 1.0, "def": 1.0 }, "Beerschot": { "atk": 1.0, "def": 1.0 },
+    "Club Brugge NXT": { "atk": 1.0, "def": 1.0 }, "KAS Eupen": { "atk": 1.0, "def": 1.0 },
+    "RFC Liège": { "atk": 1.0, "def": 1.0 }, "FCV Dender EH": { "atk": 1.0, "def": 1.0 },
+    "Jong Genk": { "atk": 1.0, "def": 1.0 }, "Jong Gent": { "atk": 1.0, "def": 1.0 },
+    "Sporting Lokeren": { "atk": 1.0, "def": 1.0 }, "RFC Seraing": { "atk": 1.0, "def": 1.0 },
+    "Francs Borains": { "atk": 1.0, "def": 1.0 }, "Lierse Kempenzonen": { "atk": 1.0, "def": 1.0 },
+    "Patro Eisden": { "atk": 1.0, "def": 1.0 }, "RWDM": { "atk": 1.0, "def": 1.0 },
+    "Lommel SK": { "atk": 1.0, "def": 1.0 }
   }
 };
 
@@ -426,7 +491,8 @@ export const HOME_ADVANTAGE = {
   "LIB": 1.25, "MLS": 1.303, "BSB": 1.435, "PPT": 1.373, "EKS": 1.229,
   "SPL": 1.165, "CDR": 1.2, "SPFL": 1.25, "SD2": 1.25, "UCL": 1.2,
   "UEL": 1.2, "COPPAITALIA": 1.2, "ABL": 1.439, "ARG": 1.196, "CPA": 1.263,
-  "ELITE": 1.285, "ALLSV": 1.093, "NPLQLD": 1.25, "SUI1": 1.05
+  "ELITE": 1.285, "ALLSV": 1.093, "NPLQLD": 1.25, "SUI1": 1.05,
+  "TSL": 1.25, "T1L": 1.25, "J1L": 1.20, "ALM": 1.20, "CPL": 1.25
 };
 
 export const DIXON_COLES_RHO = {
@@ -436,6 +502,7 @@ export const DIXON_COLES_RHO = {
   "SPL": -0.075, "CDR": -0.050, "SPFL": -0.080, "SD2": -0.085, "UCL": -0.070,
   "UEL": -0.078, "COPPAITALIA": -0.090, "ABL": -0.058, "ARG": -0.070, "CPA": -0.095,
   "ELITE": -0.080, "ALLSV": -0.080, "NPLQLD": -0.100, "SUI1": -0.090,
+  "TSL": -0.085, "T1L": -0.090, "J1L": -0.085, "ALM": -0.090, "CPL": -0.085,
   "default": -0.100
 };
 
@@ -468,7 +535,11 @@ export const BZZOIRO_COUNTRY = {
   SUI1: 'Switzerland',
   ABL: 'Austria',
   ARG: 'Argentina',
-  CPA: 'Colombia'
+  CPA: 'Colombia',
+  TSL: 'Turkey', T1L: 'Turkey',
+  J1L: 'Japan',
+  ALM: 'Australia',
+  CPL: 'Belgium'
 };
 
 // ============================================================================
