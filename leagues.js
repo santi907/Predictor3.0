@@ -2,6 +2,7 @@
 // CONFIGURACIÓN / DATOS DE LIGAS
 // v13: Completados los 18 equipos reales de la 2. Bundesliga (BL2).
 // v14: Limpieza de CORNER_HOME_BIAS_LEAGUE (tenía una liga que ya no existe).
+// v15: Corregidos EDV (Eerste Divisie) y BL2DE (2. Bundesliga) a plantillas 2026-27.
 // ============================================================================
 
 export const LIGAS = {
@@ -543,17 +544,27 @@ export const TEAM_STRENGTH_DB = {
     "Stade de Reims": { "atk": 1.0, "def": 1.0 }, "FC Sochaux": { "atk": 1.0, "def": 1.0 },
     "Rodez AF": { "atk": 1.0, "def": 1.0 }, "FC Martigues": { "atk": 1.0, "def": 1.0 }
   },
-  // [NUEVO] Plantel parcialmente confirmado (noticias reales 2026-27) — a verificar.
+  // [CORREGIDO 2026-27] 18 clubes. Se agregó VfL Osnabrück (ascendido) y se quitó
+  // SSV Ulm 1846 (no está en la 2. Bundesliga 2026-27). Se mantiene Preußen Münster.
   "BL2DE": {
-    "VfL Wolfsburg": { "atk": 1.0, "def": 1.0 }, "1. FC Heidenheim": { "atk": 1.0, "def": 1.0 },
-    "FC St. Pauli": { "atk": 1.0, "def": 1.0 }, "Hannover 96": { "atk": 1.0, "def": 1.0 },
-    "SV Darmstadt 98": { "atk": 1.0, "def": 1.0 }, "1. FC Kaiserslautern": { "atk": 1.0, "def": 1.0 },
-    "Hertha BSC": { "atk": 1.0, "def": 1.0 }, "1. FC Nürnberg": { "atk": 1.0, "def": 1.0 },
-    "1. FC Magdeburg": { "atk": 1.0, "def": 1.0 }, "Energie Cottbus": { "atk": 1.0, "def": 1.0 },
-    "Holstein Kiel": { "atk": 1.0, "def": 1.0 }, "Arminia Bielefeld": { "atk": 1.0, "def": 1.0 },
-    "VfL Bochum": { "atk": 1.0, "def": 1.0 }, "SpVgg Greuther Fürth": { "atk": 1.0, "def": 1.0 },
-    "SG Dynamo Dresden": { "atk": 1.0, "def": 1.0 }, "Preußen Münster": { "atk": 1.0, "def": 1.0 },
-    "Eintracht Braunschweig": { "atk": 1.0, "def": 1.0 }, "SSV Ulm 1846": { "atk": 1.0, "def": 1.0 }
+    "1. FC Heidenheim": { "atk": 1.0, "def": 1.0 },
+    "1. FC Kaiserslautern": { "atk": 1.0, "def": 1.0 },
+    "1. FC Magdeburg": { "atk": 1.0, "def": 1.0 },
+    "1. FC Nürnberg": { "atk": 1.0, "def": 1.0 },
+    "Arminia Bielefeld": { "atk": 1.0, "def": 1.0 },
+    "Eintracht Braunschweig": { "atk": 1.0, "def": 1.0 },
+    "Energie Cottbus": { "atk": 1.0, "def": 1.0 },
+    "FC St. Pauli": { "atk": 1.0, "def": 1.0 },
+    "Hannover 96": { "atk": 1.0, "def": 1.0 },
+    "Hertha BSC": { "atk": 1.0, "def": 1.0 },
+    "Holstein Kiel": { "atk": 1.0, "def": 1.0 },
+    "Preußen Münster": { "atk": 1.0, "def": 1.0 },
+    "SG Dynamo Dresden": { "atk": 1.0, "def": 1.0 },
+    "SpVgg Greuther Fürth": { "atk": 1.0, "def": 1.0 },
+    "SV Darmstadt 98": { "atk": 1.0, "def": 1.0 },
+    "VfL Bochum": { "atk": 1.0, "def": 1.0 },
+    "VfL Osnabrück": { "atk": 1.0, "def": 1.0 },
+    "VfL Wolfsburg": { "atk": 1.0, "def": 1.0 }
   },
   // [NUEVO] Plantel por conocimiento general (NO buscado en vivo) — verificar con verificar-equipos.html.
   "SB": {
@@ -568,18 +579,31 @@ export const TEAM_STRENGTH_DB = {
     "Avellino": { "atk": 1.0, "def": 1.0 }, "Empoli": { "atk": 1.0, "def": 1.0 },
     "Venezia": { "atk": 1.0, "def": 1.0 }, "Virtus Entella": { "atk": 1.0, "def": 1.0 }
   },
-  // [NUEVO] Plantel por conocimiento general (NO buscado en vivo) — verificar con verificar-equipos.html.
+  // [CORREGIDO 2026-27] 20 clubes reales. Se quitaron los que subieron a Eredivisie
+  // (ADO Den Haag, SC Cambuur, SC Telstar, Willem II, FC Groningen) y se agregaron
+  // los que faltaban (Almere City, FC Volendam, Heracles, NAC Breda, RKC Waalwijk).
+  // Jong PSV SÍ se mantiene (equipo filial, no puede jugar Eredivisie).
   "EDV": {
-    "De Graafschap": { "atk": 1.0, "def": 1.0 }, "FC Dordrecht": { "atk": 1.0, "def": 1.0 },
-    "FC Eindhoven": { "atk": 1.0, "def": 1.0 }, "FC Emmen": { "atk": 1.0, "def": 1.0 },
-    "Jong Ajax": { "atk": 1.0, "def": 1.0 }, "Jong AZ": { "atk": 1.0, "def": 1.0 },
-    "Jong PSV": { "atk": 1.0, "def": 1.0 }, "Jong Utrecht": { "atk": 1.0, "def": 1.0 },
-    "MVV Maastricht": { "atk": 1.0, "def": 1.0 }, "Roda JC Kerkrade": { "atk": 1.0, "def": 1.0 },
-    "TOP Oss": { "atk": 1.0, "def": 1.0 }, "VVV-Venlo": { "atk": 1.0, "def": 1.0 },
-    "Willem II": { "atk": 1.0, "def": 1.0 }, "ADO Den Haag": { "atk": 1.0, "def": 1.0 },
-    "Helmond Sport": { "atk": 1.0, "def": 1.0 }, "Telstar": { "atk": 1.0, "def": 1.0 },
-    "SC Cambuur": { "atk": 1.0, "def": 1.0 }, "Vitesse": { "atk": 1.0, "def": 1.0 },
-    "FC Groningen": { "atk": 1.0, "def": 1.0 }, "FC Den Bosch": { "atk": 1.0, "def": 1.0 }
+    "Almere City FC": { "atk": 1.0, "def": 1.0 },
+    "De Graafschap": { "atk": 1.0, "def": 1.0 },
+    "FC Den Bosch": { "atk": 1.0, "def": 1.0 },
+    "FC Dordrecht": { "atk": 1.0, "def": 1.0 },
+    "FC Eindhoven": { "atk": 1.0, "def": 1.0 },
+    "FC Emmen": { "atk": 1.0, "def": 1.0 },
+    "FC Volendam": { "atk": 1.0, "def": 1.0 },
+    "Helmond Sport": { "atk": 1.0, "def": 1.0 },
+    "Heracles Almelo": { "atk": 1.0, "def": 1.0 },
+    "Jong Ajax": { "atk": 1.0, "def": 1.0 },
+    "Jong AZ": { "atk": 1.0, "def": 1.0 },
+    "Jong PSV": { "atk": 1.0, "def": 1.0 },
+    "Jong Utrecht": { "atk": 1.0, "def": 1.0 },
+    "MVV Maastricht": { "atk": 1.0, "def": 1.0 },
+    "NAC Breda": { "atk": 1.0, "def": 1.0 },
+    "RKC Waalwijk": { "atk": 1.0, "def": 1.0 },
+    "Roda JC Kerkrade": { "atk": 1.0, "def": 1.0 },
+    "TOP Oss": { "atk": 1.0, "def": 1.0 },
+    "Vitesse": { "atk": 1.0, "def": 1.0 },
+    "VVV-Venlo": { "atk": 1.0, "def": 1.0 }
   },
   // [NUEVO] Plantel por conocimiento general (NO buscado en vivo) — verificar con verificar-equipos.html.
   "LP2": {
