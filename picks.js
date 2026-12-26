@@ -16,12 +16,11 @@ export function getBettingConfig(ligaKey) {
   return liga?.betting || { status: 'unknown' };
 }
 
-// ---------- whitelist exacta ----------
 function norm(s) {
   return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 const ALIAS_WL = {
-  'btts': 'btts si',                 // compat: 'BTTS' = solo el lado Sí
+  'btts': 'btts si',
   'corners totales': 'corners',
   'doble oportunidad': 'dc', 'doble': 'dc',
 };
@@ -70,7 +69,6 @@ export function cuotaMinima(probPct, mercado = 'default') {
   return Math.ceil((filtro / (probPct / 100)) * 100 - 1e-9) / 100;
 }
 
-// EV contra el filtro del mercado + Kelly/4 (solo si pasa el filtro).
 export function valorPick(probPct, cuota, mercado = 'default') {
   const filtro = getFiltroEV(mercado);
   const ev = calcEV(probPct, cuota);
@@ -79,7 +77,6 @@ export function valorPick(probPct, cuota, mercado = 'default') {
   return { ev: +ev.toFixed(3), filtro, pasa, kelly: pasa ? stakeKelly(probPct, cuota) : null };
 }
 
-// ---------- resultado real de cada pick (compartido con backtest/analizar) ----------
 export const ODDS_CAMPO = {
   local: 'odds_local', empate: 'odds_empate', visitante: 'odds_visitante',
   over15: 'odds_over15', over25: 'odds_over25', over35: 'odds_over35',
@@ -87,7 +84,6 @@ export const ODDS_CAMPO = {
   bttsSi: 'odds_btts_si', bttsNo: 'odds_btts_no',
 };
 
-// real = { gl, gv, corners } → true / false / null (sin dato)
 export function hitPick(key, real) {
   if (!real || !Number.isFinite(real.gl) || !Number.isFinite(real.gv)) return null;
   const { gl, gv } = real, t = gl + gv;
@@ -113,7 +109,6 @@ export function hitPick(key, real) {
   }
 }
 
-// ---------- generador de picks (política única para app, backtest y análisis) ----------
 export function generarPicks(data, ligaKey, { ignorarConfig = false } = {}) {
   const picks = [];
   if (!ignorarConfig && getBettingConfig(ligaKey).status === 'red') return [];
@@ -133,7 +128,6 @@ export function generarPicks(data, ligaKey, { ignorarConfig = false } = {}) {
   const dcX2Ok = dcX2 >= umbralDC && permite('X2');
   const dcDisponible = dc1XOk || dcX2Ok;
 
-  // 1X2: se suprime si el favorito no llega al umbral alto y hay una DC disponible.
   if (max1x2 >= U.umbral1x2 && permite('1X2')) {
     if (max1x2 >= umbral1x2Alto || !dcDisponible) {
       if (rp.local === max1x2) picks.push({ key: 'local', label: 'Local gana', prob: rp.local, mercado: '1X2' });
