@@ -120,9 +120,6 @@ function normalizarML(ml) {
   };
 }
 
-// Mezcla el resultado propio con el ML de Bzzoiro (si está disponible), ponderando
-// por la confianza que Bzzoiro reporta, con un techo de ML_MAX_WEIGHT (leagues.js).
-// Antes bzzoiroML se traía y solo se mostraba en una card — nunca entraba al cálculo.
 export function blendConBzzoiro(ownResult, bzzoiroML) {
   if (!bzzoiroML) return { ...ownResult, soloModelo: null, mlBlendWeight: 0 };
 
@@ -235,7 +232,7 @@ export async function simulateMatch(leagueKey, homeTeam, awayTeam, {
     under35: 100 - stats.plattCalibrate(mk.over35, 'goals35'),
     btts: stats.plattCalibrate(mk.btts, 'btts'),
     bttsNo: 100 - stats.plattCalibrate(mk.btts, 'btts'),
-    
+
     homeOver05: stats.plattCalibrate(mk.homeOver05, 'goals15'),
     homeOver15: stats.plattCalibrate(mk.homeOver15, 'goals25'),
     awayOver05: stats.plattCalibrate(mk.awayOver05, 'goals15'),
