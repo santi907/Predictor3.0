@@ -7,7 +7,7 @@ import {
   LIGAS, TEAM_STRENGTH_DB, HOME_ADVANTAGE, CORNER_HOME_BIAS, CORNER_HOME_BIAS_LEAGUE,
   DEFAULT_HOME_ADV, HA_MIN, HA_MAX,
   RATING_SHRINK, RATING_MIN, RATING_MAX,
-  LIVE_PRIOR_GAMES, GOALS_AVG_PRIOR_MATCHES,
+  LIVE_PRIOR_GAMES, GOALS_AVG_PRIOR_MATCHES, ML_MAX_WEIGHT,
 } from './leagues.js';
 import * as stats from './stats.js';
 import { fetchLeagueDynamicData, fetchMatchPrediction, buscarEquipoEn } from './api.js';
@@ -120,6 +120,47 @@ function normalizarML(ml) {
   };
 }
 
+// Mezcla el resultado propio con el ML de Bzzoiro (si está disponible), ponderando
+// por la confianza que Bzzoiro reporta, con un techo de ML_MAX_WEIGHT (leagues.js).
+// Antes bzzoiroML se traía y solo se mostraba en una card — nunca entraba al cálculo.
+export function blendConBzzoiro(ownResult, bzzoiroML) {
+  if (!bzzoiroML) return { ...ownResult, soloModelo: null, mlBlendWeight: 0 };
+
+  const conf = Number.isFinite(bzzoiroML.confidence) ? clamp(bzzoiroML.confidence, 0, 1) : 0.5;
+  const w = conf * ML_MAX_WEIGHT;
+  const mix = (own, ext) => +(own * (1 - w) + ext * w).toFixed(1);
+
+  const soloModelo = {
+    resultProbs: { ...ownResult.resultProbs },
+    over15: ownResult.over15, over25: ownResult.over25, over35: ownResult.over35, btts: ownResult.btts,
+  };
+
+  const rp = bzzoiroML.resultProbs || {};
+  let resultProbs = ownResult.resultProbs;
+  if ([rp.local, rp.empate, rp.visitante].every(Number.isFinite)) {
+    resultProbs = {
+      local: mix(ownResult.resultProbs.local, rp.local),
+      empate: mix(ownResult.resultProbs.empate, rp.empate),
+      visitante: mix(ownResult.resultProbs.visitante, rp.visitante),
+    };
+  }
+  const over15 = Number.isFinite(bzzoiroML.over15) ? mix(ownResult.over15, bzzoiroML.over15) : ownResult.over15;
+  const over25 = Number.isFinite(bzzoiroML.over25) ? mix(ownResult.over25, bzzoiroML.over25) : ownResult.over25;
+  const over35 = Number.isFinite(bzzoiroML.over35) ? mix(ownResult.over35, bzzoiroML.over35) : ownResult.over35;
+  const btts = Number.isFinite(bzzoiroML.btts) ? mix(ownResult.btts, bzzoiroML.btts) : ownResult.btts;
+
+  return {
+    ...ownResult,
+    resultProbs, over15, over25, over35, btts,
+    under15: +(100 - over15).toFixed(1),
+    under25: +(100 - over25).toFixed(1),
+    under35: +(100 - over35).toFixed(1),
+    bttsNo: +(100 - btts).toFixed(1),
+    soloModelo,
+    mlBlendWeight: +w.toFixed(3),
+  };
+}
+
 export async function simulateMatch(leagueKey, homeTeam, awayTeam, {
   staticOnly = false, calibracion = null,
 } = {}) {
@@ -162,7 +203,7 @@ export async function simulateMatch(leagueKey, homeTeam, awayTeam, {
       cornAvg, hCornerAtk, hCornerDef, aCornerAtk, aCornerDef, cornBias
     );
     const totalCorners = lCornerHome + lCornerAway;
-    const r = liga.cornR || 20;
+    const r = calibracion?.cornR ?? liga.cornR ?? 20;
     const pc = (v) => stats.plattCalibrate(v, 'corners');
     cornerProbs = {
       over7: pc(stats.negBinOver(totalCorners, 7.5, r)),
@@ -224,7 +265,7 @@ export async function simulateMatch(leagueKey, homeTeam, awayTeam, {
   }
 
   return {
-    ...ownResult,
+    ...blendConBzzoiro(ownResult, bzzoiroML),
     bzzoiroML,
   };
 }
