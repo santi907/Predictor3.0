@@ -265,11 +265,15 @@ document.addEventListener('DOMContentLoaded', () => {
       '<p style="color:var(--chalk-dim); margin:10px 0 0; font-size:0.72rem;">' + umbrales + '<br>"Cuota justa" = 100/prob. "Mín. con valor" = la cuota mínima para EV positivo.</p></div>';
   }
 
-  function renderMLCard(ml) {
+  function renderMLCard(ml, blendWeight) {
     if (!ml || !ml.resultProbs) return '';
     const f = (x) => (typeof x === 'number' && Number.isFinite(x)) ? fmt(x) + '%' : '—';
     const row = (a, b) => '<div class="compare-row" style="grid-template-columns:1fr auto;"><span>' + a + '</span><span class="grid-plain">' + b + '</span></div>';
-    return '<div class="card"><h3>🤖 ML de Bzzoiro <small>(solo referencia, no entra en los picks)</small></h3>' +
+    const pct = Number.isFinite(blendWeight) ? Math.round(blendWeight * 100) : 0;
+    const subt = pct > 0
+      ? '(mezclado ' + pct + '% con el modelo propio)'
+      : '(no se mezcló: sin confianza reportada)';
+    return '<div class="card"><h3>🤖 ML de Bzzoiro <small>' + subt + '</small></h3>' +
       row('Local / Empate / Visitante', f(ml.resultProbs.local) + ' · ' + f(ml.resultProbs.empate) + ' · ' + f(ml.resultProbs.visitante)) +
       row('Over 2.5', f(ml.over25)) + row('BTTS Sí', f(ml.btts)) +
       (ml.confidence != null ? row('Confianza', fmt(ml.confidence * 100) + '%') : '') + '</div>';
@@ -334,7 +338,7 @@ document.addEventListener('DOMContentLoaded', () => {
       marketsGrid +
       cornersGrid +
       '<div class="card"><h3>Ambos marcan (BTTS)</h3>' + fila('Sí', data.btts, 'bttsSi') + (bttsNo != null ? fila('No', bttsNo, 'bttsNo') : '') + '</div>' +
-      renderMLCard(ultimo.base.bzzoiroML);
+      renderMLCard(ultimo.base.bzzoiroML, ultimo.base.mlBlendWeight);
     resultsDiv.style.display = 'block';
   }
 
