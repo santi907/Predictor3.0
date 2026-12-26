@@ -3,10 +3,11 @@
 // v13: Completados los 18 equipos reales de la 2. Bundesliga (BL2).
 // v14: Limpieza de CORNER_HOME_BIAS_LEAGUE (tenía una liga que ya no existe).
 // v15: Corregidos EDV (Eerste Divisie) y BL2DE (2. Bundesliga) a plantillas 2026-27.
+// v16: Alineados TEAM_ALIASES con claves reales de TEAM_STRENGTH_DB.
 // ============================================================================
 
 export const LIGAS = {
- // === VERDES ===
+  // === VERDES ===
   "MLS": { "name": "🇺🇸 MLS", "goalsAvg": 3.00, "cornAvg": 9.9, "cornR": 18, "markets": { "goles": true, "btts": true, "corn": false }, "betting": { "status": "green", "mercados": ["1X2", "BTTS"], "nota": "Local +1.7% vs cuota. Stake 1%." } },
   "CPA": { "name": "🇨🇴 Categoría Primera A", "goalsAvg": 2.35, "cornAvg": 9.5, "cornR": 17, "markets": { "goles": true, "btts": true, "corn": true }, "betting": { "status": "green", "mercados": ["1X2", "Over 1.5", "Over 2.5", "Over 3.5", "BTTS"], "nota": "Visitante +5.9% vs cuota. 4 mercados con edge. Stake 1%." } },
   "MXL": { "name": "🇲🇽 Liga MX", "goalsAvg": 2.70, "cornAvg": 9.6, "cornR": 17, "markets": { "goles": true, "btts": true, "corn": true }, "betting": { "status": "green", "mercados": ["1X2", "Over 1.5"], "nota": "Over 1.5 +2.5%, Visitante +2.4% (muestra chica). Stake 0.5%." } },
@@ -59,10 +60,9 @@ export const LIGAS = {
   "LPC": { "name": "🇨🇱 Liga de Primera", "goalsAvg": 2.45, "cornAvg": 9.2, "cornR": 17, "markets": { "goles": true, "btts": true, "corn": false }, "betting": { "status": "red" } },
   "SET": { "name": "🇸🇪 Superettan", "goalsAvg": 2.70, "cornAvg": 9.4, "cornR": 17, "markets": { "goles": true, "btts": true, "corn": false }, "betting": { "status": "red" } }
 };
- 
 
 export const TEAM_STRENGTH_DB = {
-    "PL": {
+  "PL": {
     "Arsenal": { "atk": 1.32, "def": 0.88 }, "Aston Villa": { "atk": 1.10, "def": 0.96 },
     "Bournemouth": { "atk": 0.96, "def": 1.06 }, "Brentford": { "atk": 1.06, "def": 0.99 },
     "Brighton & Hove Albion": { "atk": 1.08, "def": 0.98 }, "Chelsea": { "atk": 1.18, "def": 0.89 },
@@ -435,7 +435,6 @@ export const TEAM_STRENGTH_DB = {
     "Internacional de Bogotá": { "atk": 0.959, "def": 1.406 }, "Junior Barranquilla": { "atk": 1.183, "def": 0.96 },
     "Millonarios": { "atk": 1.161, "def": 0.706 }, "Once Caldas": { "atk": 0.914, "def": 1.035 }
   },
-  // [NUEVO] Fuerza calculada de la tabla real 2026-27 (16 fechas jugadas, fuente Wikipedia).
   "TSL": {
     "Galatasaray": { "atk": 1.586, "def": 0.835 }, "Beşiktaş": { "atk": 1.670, "def": 0.751 },
     "Trabzonspor": { "atk": 1.425, "def": 0.490 }, "Amedspor": { "atk": 1.586, "def": 0.793 },
@@ -447,7 +446,6 @@ export const TEAM_STRENGTH_DB = {
     "Alanyaspor": { "atk": 0.585, "def": 1.086 }, "Samsunspor": { "atk": 0.835, "def": 1.545 },
     "Gaziantep": { "atk": 0.501, "def": 1.169 }, "Eyüpspor": { "atk": 0.167, "def": 1.712 }
   },
-  // [NUEVO] Plantel confirmado (fixture real 2026-27), fuerza neutra: sin backtest todavía.
   "T1L": {
     "Iğdır FK": { "atk": 1.0, "def": 1.0 }, "Fatih Karagümrük": { "atk": 1.0, "def": 1.0 },
     "Pendikspor": { "atk": 1.0, "def": 1.0 }, "Batman Petrolspor": { "atk": 1.0, "def": 1.0 },
@@ -460,7 +458,6 @@ export const TEAM_STRENGTH_DB = {
     "Sivasspor": { "atk": 1.0, "def": 1.0 }, "Esenler Erokspor": { "atk": 1.0, "def": 1.0 },
     "Bodrum FK": { "atk": 1.0, "def": 1.0 }, "Bursaspor": { "atk": 1.0, "def": 1.0 }
   },
-  // [NUEVO] Plantel confirmado (20 clubes 2026-27), fuerza neutra: sin backtest todavía.
   "J1L": {
     "Kashima Antlers": { "atk": 1.0, "def": 1.0 }, "Urawa Red Diamonds": { "atk": 1.0, "def": 1.0 },
     "Kashiwa Reysol": { "atk": 1.0, "def": 1.0 }, "FC Tokyo": { "atk": 1.0, "def": 1.0 },
@@ -473,7 +470,6 @@ export const TEAM_STRENGTH_DB = {
     "Avispa Fukuoka": { "atk": 1.0, "def": 1.0 }, "Mito HollyHock": { "atk": 1.0, "def": 1.0 },
     "V-Varen Nagasaki": { "atk": 1.0, "def": 1.0 }, "JEF United Chiba": { "atk": 1.0, "def": 1.0 }
   },
-  // [NUEVO] Plantel confirmado (12 clubes, sin Western United), fuerza neutra: sin backtest todavía.
   "ALM": {
     "Adelaide United": { "atk": 1.0, "def": 1.0 }, "Auckland FC": { "atk": 1.0, "def": 1.0 },
     "Brisbane Roar": { "atk": 1.0, "def": 1.0 }, "Central Coast Mariners": { "atk": 1.0, "def": 1.0 },
@@ -482,7 +478,6 @@ export const TEAM_STRENGTH_DB = {
     "Perth Glory": { "atk": 1.0, "def": 1.0 }, "Sydney FC": { "atk": 1.0, "def": 1.0 },
     "Wellington Phoenix": { "atk": 1.0, "def": 1.0 }, "Western Sydney Wanderers": { "atk": 1.0, "def": 1.0 }
   },
-  // [NUEVO] Formato nuevo 2026-27 (15 equipos, varios con equipo reserva/U23), fuerza neutra.
   "CPL": {
     "RSCA Futures": { "atk": 1.0, "def": 1.0 }, "Beerschot": { "atk": 1.0, "def": 1.0 },
     "Club Brugge NXT": { "atk": 1.0, "def": 1.0 }, "KAS Eupen": { "atk": 1.0, "def": 1.0 },
@@ -493,7 +488,6 @@ export const TEAM_STRENGTH_DB = {
     "Patro Eisden": { "atk": 1.0, "def": 1.0 }, "RWDM": { "atk": 1.0, "def": 1.0 },
     "Lommel SK": { "atk": 1.0, "def": 1.0 }
   },
-  // [NUEVO] Plantel confirmado (12 clubes 2026-27), fuerza neutra: sin backtest todavía.
   "DSL": {
     "AC Horsens": { "atk": 1.0, "def": 1.0 }, "AGF": { "atk": 1.0, "def": 1.0 },
     "Brøndby IF": { "atk": 1.0, "def": 1.0 }, "FC Copenhagen": { "atk": 1.0, "def": 1.0 },
@@ -502,7 +496,6 @@ export const TEAM_STRENGTH_DB = {
     "Randers FC": { "atk": 1.0, "def": 1.0 }, "Silkeborg IF": { "atk": 1.0, "def": 1.0 },
     "SønderjyskE": { "atk": 1.0, "def": 1.0 }, "Viborg FF": { "atk": 1.0, "def": 1.0 }
   },
-  // [NUEVO] Plantel parcialmente confirmado (fixtures/noticias reales 2026-27) — a verificar.
   "EL1": {
     "AFC Wimbledon": { "atk": 1.0, "def": 1.0 }, "Mansfield Town": { "atk": 1.0, "def": 1.0 },
     "Barnsley": { "atk": 1.0, "def": 1.0 }, "MK Dons": { "atk": 1.0, "def": 1.0 },
@@ -517,7 +510,6 @@ export const TEAM_STRENGTH_DB = {
     "Doncaster Rovers": { "atk": 1.0, "def": 1.0 }, "Reading": { "atk": 1.0, "def": 1.0 },
     "Wrexham": { "atk": 1.0, "def": 1.0 }, "Charlton Athletic": { "atk": 1.0, "def": 1.0 }
   },
-  // [NUEVO] Plantel parcialmente confirmado (fixtures/noticias reales 2026-27) — a verificar.
   "EL2": {
     "Rochdale": { "atk": 1.0, "def": 1.0 }, "Newport County": { "atk": 1.0, "def": 1.0 },
     "York City": { "atk": 1.0, "def": 1.0 }, "Crawley Town": { "atk": 1.0, "def": 1.0 },
@@ -532,7 +524,6 @@ export const TEAM_STRENGTH_DB = {
     "Barrow": { "atk": 1.0, "def": 1.0 }, "Morecambe": { "atk": 1.0, "def": 1.0 },
     "Chesterfield": { "atk": 1.0, "def": 1.0 }, "Harrogate Town": { "atk": 1.0, "def": 1.0 }
   },
-  // [NUEVO] Plantel confirmado (lista oficial 2026-27), fuerza neutra: sin backtest todavía.
   "FL2": {
     "AS Saint-Étienne": { "atk": 1.0, "def": 1.0 }, "US Boulogne": { "atk": 1.0, "def": 1.0 },
     "Clermont Foot 63": { "atk": 1.0, "def": 1.0 }, "Dijon FCO": { "atk": 1.0, "def": 1.0 },
@@ -544,8 +535,6 @@ export const TEAM_STRENGTH_DB = {
     "Stade de Reims": { "atk": 1.0, "def": 1.0 }, "FC Sochaux": { "atk": 1.0, "def": 1.0 },
     "Rodez AF": { "atk": 1.0, "def": 1.0 }, "FC Martigues": { "atk": 1.0, "def": 1.0 }
   },
-  // [CORREGIDO 2026-27] 18 clubes. Se agregó VfL Osnabrück (ascendido) y se quitó
-  // SSV Ulm 1846 (no está en la 2. Bundesliga 2026-27). Se mantiene Preußen Münster.
   "BL2DE": {
     "1. FC Heidenheim": { "atk": 1.0, "def": 1.0 },
     "1. FC Kaiserslautern": { "atk": 1.0, "def": 1.0 },
@@ -566,7 +555,6 @@ export const TEAM_STRENGTH_DB = {
     "VfL Osnabrück": { "atk": 1.0, "def": 1.0 },
     "VfL Wolfsburg": { "atk": 1.0, "def": 1.0 }
   },
-  // [NUEVO] Plantel por conocimiento general (NO buscado en vivo) — verificar con verificar-equipos.html.
   "SB": {
     "Sampdoria": { "atk": 1.0, "def": 1.0 }, "Palermo": { "atk": 1.0, "def": 1.0 },
     "Cesena": { "atk": 1.0, "def": 1.0 }, "Modena": { "atk": 1.0, "def": 1.0 },
@@ -579,10 +567,6 @@ export const TEAM_STRENGTH_DB = {
     "Avellino": { "atk": 1.0, "def": 1.0 }, "Empoli": { "atk": 1.0, "def": 1.0 },
     "Venezia": { "atk": 1.0, "def": 1.0 }, "Virtus Entella": { "atk": 1.0, "def": 1.0 }
   },
-  // [CORREGIDO 2026-27] 20 clubes reales. Se quitaron los que subieron a Eredivisie
-  // (ADO Den Haag, SC Cambuur, SC Telstar, Willem II, FC Groningen) y se agregaron
-  // los que faltaban (Almere City, FC Volendam, Heracles, NAC Breda, RKC Waalwijk).
-  // Jong PSV SÍ se mantiene (equipo filial, no puede jugar Eredivisie).
   "EDV": {
     "Almere City FC": { "atk": 1.0, "def": 1.0 },
     "De Graafschap": { "atk": 1.0, "def": 1.0 },
@@ -605,7 +589,6 @@ export const TEAM_STRENGTH_DB = {
     "Vitesse": { "atk": 1.0, "def": 1.0 },
     "VVV-Venlo": { "atk": 1.0, "def": 1.0 }
   },
-  // [NUEVO] Plantel por conocimiento general (NO buscado en vivo) — verificar con verificar-equipos.html.
   "LP2": {
     "Feirense": { "atk": 1.0, "def": 1.0 }, "Académico de Viseu": { "atk": 1.0, "def": 1.0 },
     "Benfica B": { "atk": 1.0, "def": 1.0 }, "Sporting CP B": { "atk": 1.0, "def": 1.0 },
@@ -617,7 +600,6 @@ export const TEAM_STRENGTH_DB = {
     "Oliveirense": { "atk": 1.0, "def": 1.0 }, "Trofense": { "atk": 1.0, "def": 1.0 },
     "Alverca": { "atk": 1.0, "def": 1.0 }, "Chaves": { "atk": 1.0, "def": 1.0 }
   },
-  // [NUEVO] Plantel por conocimiento general (liga estable, 12 equipos) — verificar con verificar-equipos.html.
   "KL1": {
     "FC Seoul": { "atk": 1.0, "def": 1.0 }, "Jeonbuk Hyundai Motors": { "atk": 1.0, "def": 1.0 },
     "Ulsan HD": { "atk": 1.0, "def": 1.0 }, "Pohang Steelers": { "atk": 1.0, "def": 1.0 },
@@ -626,7 +608,6 @@ export const TEAM_STRENGTH_DB = {
     "Gangwon FC": { "atk": 1.0, "def": 1.0 }, "Suwon FC": { "atk": 1.0, "def": 1.0 },
     "FC Anyang": { "atk": 1.0, "def": 1.0 }, "Jeju United": { "atk": 1.0, "def": 1.0 }
   },
-  // [NUEVO] Plantel por conocimiento general (NO buscado en vivo) — verificar con verificar-equipos.html.
   "LPC": {
     "Colo-Colo": { "atk": 1.0, "def": 1.0 }, "Universidad de Chile": { "atk": 1.0, "def": 1.0 },
     "Universidad Católica": { "atk": 1.0, "def": 1.0 }, "Palestino": { "atk": 1.0, "def": 1.0 },
@@ -637,7 +618,6 @@ export const TEAM_STRENGTH_DB = {
     "Deportes La Serena": { "atk": 1.0, "def": 1.0 }, "Deportes Iquique": { "atk": 1.0, "def": 1.0 },
     "Unión La Calera": { "atk": 1.0, "def": 1.0 }, "Universidad de Concepción": { "atk": 1.0, "def": 1.0 }
   },
-  // [NUEVO] Plantel por conocimiento general (NO buscado en vivo) — verificar con verificar-equipos.html.
   "SET": {
     "Örebro SK": { "atk": 1.0, "def": 1.0 }, "GAIS": { "atk": 1.0, "def": 1.0 },
     "Helsingborgs IF": { "atk": 1.0, "def": 1.0 }, "Landskrona BoIS": { "atk": 1.0, "def": 1.0 },
@@ -664,8 +644,8 @@ export const TEAM_ALIASES = {
   'Nürnberg': '1. FC Nürnberg', 'Kaiserslautern': '1. FC Kaiserslautern', 'Magdeburg': '1. FC Magdeburg',
   'Heidenheim': '1. FC Heidenheim', 'St. Pauli': 'FC St. Pauli', 'Osnabrück': 'VfL Osnabrück',
   'Braunschweig': 'Eintracht Braunschweig', 'Cottbus': 'Energie Cottbus', 'Fürth': 'SpVgg Greuther Fürth',
-  'Bochum': 'VfL Bochum 1848', 'Dresden': 'SG Dynamo Dresden', 'Darmstadt': 'Darmstadt 98',
-  'Hamburg': 'Hamburger SV', 'Schalke': 'Schalke 04', 'Düsseldorf': 'Fortuna Düsseldorf', 'Paderborn': 'SC Paderborn'
+  'Bochum': 'VfL Bochum', 'Dresden': 'SG Dynamo Dresden', 'Darmstadt': 'SV Darmstadt 98',
+  'Hamburg': 'Hamburger SV', 'Schalke': 'FC Schalke 04', 'Düsseldorf': 'Fortuna Düsseldorf', 'Paderborn': 'SC Paderborn 07'
 };
 
 export const HOME_ADVANTAGE = {
@@ -680,9 +660,8 @@ export const HOME_ADVANTAGE = {
   "SB": 1.20, "EDV": 1.25, "LP2": 1.25, "KL1": 1.20, "LPC": 1.30, "SET": 1.25
 };
 
-
 export const DIXON_COLES_RHO = {
-   "PL": -0.065, "BL1": -0.085, "SA": -0.130, "PD": -0.098, "FL1": -0.105,
+  "PL": -0.065, "BL1": -0.085, "SA": -0.130, "PD": -0.098, "FL1": -0.105,
   "DED": -0.072, "BSA": -0.090, "ELC": -0.078, "JPL": -0.082, "MXL": -0.095,
   "LIB": -0.088, "MLS": -0.070, "BSB": -0.092, "PPT": -0.080, "EKS": -0.085,
   "SPL": -0.075, "CDR": -0.050, "SPFL": -0.080, "SD2": -0.085, "UCL": -0.070,
@@ -693,7 +672,6 @@ export const DIXON_COLES_RHO = {
   "SB": -0.085, "EDV": -0.090, "LP2": -0.090, "KL1": -0.085, "LPC": -0.095, "SET": -0.090,
   "default": -0.100
 };
-
 
 export const PLATT_PARAMS = {
   goals15: { A: 0.951, B: -0.038 },
@@ -708,11 +686,10 @@ export const PLATT_PARAMS = {
 };
 
 export const CORNER_HOME_BIAS = 1.12;
-// Overrides de sesgo local de córners por liga (ninguna liga activa lo necesita hoy).
 export const CORNER_HOME_BIAS_LEAGUE = {};
 
 export const BZZOIRO_COUNTRY = {
-   PL: 'England', ELC: 'England',
+  PL: 'England', ELC: 'England',
   BL1: 'Germany',
   SA: 'Italy', COPPAITALIA: 'Italy',
   PD: 'Spain', SD2: 'Spain', CDR: 'Spain',
@@ -740,7 +717,6 @@ export const BZZOIRO_COUNTRY = {
   DSL: 'Denmark', EL1: 'England', EL2: 'England', FL2: 'France', BL2DE: 'Germany',
   SB: 'Italy', EDV: 'Netherlands', LP2: 'Portugal', KL1: 'South Korea', LPC: 'Chile', SET: 'Sweden'
 };
-
 
 // ============================================================================
 // CONFIGURACIÓN COMPARTIDA
@@ -812,7 +788,6 @@ export const UMBRALES_POR_LIGA = {
   SUI1: { umbral1x2: 45, umbralGoles: 60, umbralCorners: 75, umbralBtss: 60, cornersVisitante: false },
   DEFAULT: { umbral1x2: 45, umbralGoles: 60, umbralCorners: 75, umbralBtss: 60, cornersVisitante: true },
 };
- 
 
 export function getUmbrales(leagueKey) {
   const liga = UMBRALES_POR_LIGA[leagueKey] || {};
