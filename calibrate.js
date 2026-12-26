@@ -62,6 +62,8 @@ export function sanearParams(p) {
   };
   if (Number.isFinite(p.goalsAvg) && p.goalsAvg >= 1.2 && p.goalsAvg <= 4.5) out.goalsAvg = p.goalsAvg;
   if (Number.isFinite(p.cornAvg) && p.cornAvg >= 5 && p.cornAvg <= 16) out.cornAvg = p.cornAvg;
+  // [NUEVO] dispersión de córners (r de la binomial negativa) estimada de varianza real.
+  if (Number.isFinite(p.cornR) && p.cornR >= 5 && p.cornR <= 60) out.cornR = p.cornR;
   const ratings = sanearRatings(p.ratings);
   if (ratings) out.ratings = ratings;
   // [NUEVO] córners
@@ -103,6 +105,23 @@ function ajustarGrilla(matches, goalsAvg, haPrior, rhoPrior) {
     }
   }
   return { ha: +mejor.ha.toFixed(3), rho: +mejor.rho.toFixed(3) };
+}
+
+// [NUEVO] Estima la dispersión real de los córners totales (método de momentos
+// para la binomial negativa: var = media + media²/r → r = media²/(var-media)).
+// Antes `cornR` era un número fijo adivinado por liga en leagues.js, nunca
+// contrastado contra la varianza real de córners de esa liga.
+export function estimarDispersionCorners(partidos) {
+  const totales = partidos
+    .filter(p => p.corners_local != null && p.corners_visitante != null)
+    .map(p => p.corners_local + p.corners_visitante);
+  const n = totales.length;
+  if (n < 10) return null;
+  const media = totales.reduce((s, v) => s + v, 0) / n;
+  const varianza = totales.reduce((s, v) => s + (v - media) ** 2, 0) / Math.max(1, n - 1);
+  if (varianza <= media) return { r: null, n, media, varianza }; // sin sobredispersión medible vs. Poisson
+  const r = (media * media) / (varianza - media);
+  return { r, n, media, varianza };
 }
 
 function pruebaPareada(vA, vB) {
@@ -223,11 +242,22 @@ export async function calibrarLigaMLE(leagueKey, partidosIn, { onLog = null, min
   const calibracion = { homeAdvantage: final.ha, rho: final.rho, goalsAvg: +goalsAvg.toFixed(3) };
   log(`   HA=${final.ha.toFixed(3)} · rho=${final.rho.toFixed(3)} (base ${haPrior.toFixed(3)} / ${rhoPrior.toFixed(3)})`);
 
-  // 3) Córners promedio.
+  // 3) Córners promedio + dispersión real (antes cornR era fijo, adivinado por liga).
   if (tasas.nCorners >= 10) {
     const cornAvg = (tasas.nCorners * tasas.cornAvg + CORNER_PRIOR_MATCHES * liga.cornAvg) / (tasas.nCorners + CORNER_PRIOR_MATCHES);
     calibracion.cornAvg = +cornAvg.toFixed(2);
     log(`   Córners/partido: real ${tasas.cornAvg.toFixed(2)} (${tasas.nCorners}p) · usado ${calibracion.cornAvg.toFixed(2)}`);
+
+    const rPrior = liga.cornR || 20;
+    const disp = estimarDispersionCorners(todos);
+    if (disp && Number.isFinite(disp.r) && disp.r > 0) {
+      const rClamp = Math.min(60, Math.max(6, disp.r));
+      const cornR = (disp.n * rClamp + CORNER_PRIOR_MATCHES * rPrior) / (disp.n + CORNER_PRIOR_MATCHES);
+      calibracion.cornR = +cornR.toFixed(2);
+      log(`   Dispersión córners: var ${disp.varianza.toFixed(2)} vs media ${disp.media.toFixed(2)} → r real ${disp.r.toFixed(1)} (${disp.n}p) · usado ${calibracion.cornR.toFixed(2)} (prior ${rPrior})`);
+    } else if (disp) {
+      log(`   Dispersión córners: varianza (${disp.varianza.toFixed(2)}) ≤ media (${disp.media.toFixed(2)}) → sin sobredispersión medible, se mantiene r=${rPrior}`);
+    }
   }
 
   // 4) Ratings de goles finales (con todos los partidos).
