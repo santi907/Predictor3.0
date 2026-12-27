@@ -1,5 +1,5 @@
 // registro.js
-// v12.1: Imports canónicos, escape XSS en errorGlobal y etiquetas, guardas de DOM + carril doble (sencilla vs combo_140).
+// v12.2: Imports canónicos, escape XSS en errorGlobal y etiquetas, guardas de DOM + carril doble (sencilla vs combo_140).
 
 import { FILTRO_EV, LIGAS, getFiltroEV } from './leagues.js';
 import { clvPct, resumenCLV } from './clv.js';
@@ -19,12 +19,12 @@ function store() { return (typeof localStorage !== 'undefined') ? localStorage :
 // ---------- Carril doble: sencillas (auditoría) vs combo_140 ----------
 export function normalizarRegistro(raw = {}) {
   const picks = Array.isArray(raw.picks) ? raw.picks : [];
-  const legs = Array.isArray(raw.legs) ? raw.legs : undefined;
+  const legs = Array.isArray(raw.legs) ? raw.legs : [];
   const esCombo =
     raw.tipo === 'combo_140' ||
     raw.tipo === 'combo' ||
     picks.length >= 2 ||
-    (Array.isArray(legs) && legs.length > 1);
+    legs.length > 1;
 
   const prePartido = raw.prePartido !== undefined ? Boolean(raw.prePartido) : true;
   const cuotaEntrada = raw.cuotaEntrada ?? raw.cuotas?.combinada ?? raw.apuesta?.cuota ?? null;
@@ -34,7 +34,7 @@ export function normalizarRegistro(raw = {}) {
     ...raw,
     picks,
     tipo: esCombo ? 'combo_140' : 'sencilla',
-    legs: esCombo ? (legs || picks) : undefined,
+    legs: esCombo ? (legs.length ? legs : picks) : [],
     cuotaEntrada,
     cuotaCierre,
     prePartido,
@@ -63,7 +63,7 @@ export function crearTicketRegistro({
     picks,
     cuotas,
     tipo: combo ? 'combo_140' : 'sencilla',
-    legs: combo ? (legsSeleccionadas.length ? legsSeleccionadas : picks) : undefined,
+    legs: combo ? (legsSeleccionadas.length ? legsSeleccionadas : picks) : [],
     cuotaEntrada,
     cuotaCierre: null,
     prePartido,
@@ -107,8 +107,8 @@ export function entradaDesdeSimulacion(data, ligaKey, cuotas = {}, picks = [], o
   const limpias = {};
   for (const [k, v] of Object.entries(cuotas)) if (Number.isFinite(v) && v > 1) limpias[k] = v;
   const picksArr = Array.isArray(picks) ? [...picks] : [];
-  const esCombo = Boolean(opts.esCombinada) || picksArr.length >= 2;
-  const prePartido = opts.prePartido !== undefined ? Boolean(opts.prePartido) : true;
+  const esCombo = Boolean(opts?.esCombinada) || picksArr.length >= 2;
+  const prePartido = opts?.prePartido !== undefined ? Boolean(opts.prePartido) : true;
 
   return normalizarRegistro({
     id: nuevoId(),
@@ -126,7 +126,7 @@ export function entradaDesdeSimulacion(data, ligaKey, cuotas = {}, picks = [], o
     cuotas: limpias,
     picks: picksArr,
     tipo: esCombo ? 'combo_140' : 'sencilla',
-    legs: esCombo ? picksArr : undefined,
+    legs: esCombo ? picksArr : [],
     prePartido,
     auditarCLV: !esCombo && prePartido,
     apuesta: null,
@@ -1020,7 +1020,4 @@ if (typeof document !== 'undefined' && document.getElementById('reg-pendientes')
 
   render();
 }
-```[cite: 15]
-
-### Detalle importante al guardar desde el modal de picks
-Cuando el usuario elija **combinada** al guardar, pasá `entradaDesdeSimulacion(data, ligaKey, cuotas, picks, { esCombinada: true })` (o `crearTicketRegistro`) para que quede explícitamente marcada como `combo_140` y no entre a `evaluar()` ni a `filasCLV()`[cite: 15].
+```[cite: 8, 10]
