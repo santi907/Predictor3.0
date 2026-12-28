@@ -1,7 +1,5 @@
 // model.js
-// v5: Quita cornerProbs.porEquipo (córners por equipo) — se calculaba en cada
-//     simulación pero ningún archivo del proyecto lo leía. totalCorners sigue
-//     igual, solo se sacó el desglose local/visitante que no se usaba.
+// v5.1: Quita cornerProbs.porEquipo + cooldown de fallback en getDynamicData para cortar reintentos.
 
 import {
   LIGAS, TEAM_STRENGTH_DB, HOME_ADVANTAGE, CORNER_HOME_BIAS, CORNER_HOME_BIAS_LEAGUE,
@@ -13,22 +11,30 @@ import * as stats from './stats.js';
 import { fetchLeagueDynamicData, fetchMatchPrediction, buscarEquipoEn } from './api.js';
 
 const CACHE_TTL_MS = 60 * 60 * 1000;
+const FAIL_COOLDOWN_MS = 5 * 60 * 1000;
 const dynamicCache = {};
 const LAMBDA_MIN = 0.12, LAMBDA_MAX = 4.2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 async function getDynamicData(leagueKey, leagueDisplayName) {
   const now = Date.now();
-  if (dynamicCache[leagueKey] && (now - dynamicCache[leagueKey].timestamp < CACHE_TTL_MS)) {
-    return dynamicCache[leagueKey].data;
+  const entry = dynamicCache[leagueKey];
+  if (entry?.data && (now - entry.timestamp < CACHE_TTL_MS)) {
+    return entry.data;
+  }
+  if (entry?.failedAt && (now - entry.failedAt < FAIL_COOLDOWN_MS)) {
+    return entry.data || null;
   }
   try {
     const data = await fetchLeagueDynamicData(leagueKey, leagueDisplayName);
-    dynamicCache[leagueKey] = { data, timestamp: now };
+    dynamicCache[leagueKey] = { data, timestamp: now, failedAt: 0 };
     return data;
   } catch (e) {
-    console.warn('Fallback a datos estáticos:', e.message);
-    return dynamicCache[leagueKey]?.data || null;
+    if (!entry?.failedAt || (now - entry.failedAt >= FAIL_COOLDOWN_MS)) {
+      console.warn('Fallback a datos estáticos:', e.message);
+    }
+    dynamicCache[leagueKey] = { data: entry?.data || null, timestamp: entry?.timestamp || 0, failedAt: now };
+    return entry?.data || null;
   }
 }
 
