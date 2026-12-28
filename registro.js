@@ -1,5 +1,5 @@
 // registro.js
-// v11: Renderizado a prueba de errores para evitar que la página quede en blanco.
+// v12.2: Imports canónicos, escape XSS en errorGlobal y etiquetas, guardas de DOM + carril doble (sencilla vs combo_140).
 
 import { FILTRO_EV, LIGAS, getFiltroEV } from './leagues.js';
 import { clvPct, resumenCLV } from './clv.js';
@@ -16,29 +16,101 @@ const CIERRE_MAX_MIN = 180;
 
 function store() { return (typeof localStorage !== 'undefined') ? localStorage : null; }
 
+// ---------- Carril doble: sencillas (auditoría) vs combo_140 ----------
+export function normalizarRegistro(raw = {}) {
+  const picks = Array.isArray(raw.picks) ? raw.picks : [];
+  const legs = Array.isArray(raw.legs) ? raw.legs : [];
+  const esCombo =
+    raw.tipo === 'combo_140' ||
+    raw.tipo === 'combo' ||
+    picks.length >= 2 ||
+    legs.length > 1;
+
+  const prePartido = raw.prePartido !== undefined ? Boolean(raw.prePartido) : true;
+  const cuotaEntrada = raw.cuotaEntrada ?? raw.cuotas?.combinada ?? raw.apuesta?.cuota ?? null;
+  const cuotaCierre = raw.cuotaCierre ?? raw.cierre?.combinada ?? null;
+
+  return {
+    ...raw,
+    picks,
+    tipo: esCombo ? 'combo_140' : 'sencilla',
+    legs: esCombo ? (legs.length ? legs : picks) : [],
+    cuotaEntrada,
+    cuotaCierre,
+    prePartido,
+    auditarCLV:
+      raw.auditarCLV !== undefined
+        ? Boolean(raw.auditarCLV)
+        : (!esCombo && prePartido),
+  };
+}
+
+export function crearTicketRegistro({
+  basePick = {},
+  esCombinada = false,
+  legsSeleccionadas = [],
+  cuotaEntrada = null,
+  prePartido = true,
+} = {}) {
+  const picks = Array.isArray(basePick.picks) ? [...basePick.picks] : [];
+  const combo = esCombinada || picks.length >= 2;
+  const cuotas = Object.assign({}, basePick.cuotas || {});
+  if (combo && Number.isFinite(Number(cuotaEntrada)) && Number(cuotaEntrada) > 1) {
+    cuotas.combinada = +Number(cuotaEntrada).toFixed(2);
+  }
+  return normalizarRegistro({
+    ...basePick,
+    picks,
+    cuotas,
+    tipo: combo ? 'combo_140' : 'sencilla',
+    legs: combo ? (legsSeleccionadas.length ? legsSeleccionadas : picks) : [],
+    cuotaEntrada,
+    cuotaCierre: null,
+    prePartido,
+    auditarCLV: !combo && prePartido,
+  });
+}
+
+export function filtrarParaAuditoria(registros = []) {
+  return (registros || [])
+    .map(normalizarRegistro)
+    .filter((r) => r.tipo === 'sencilla' && r.auditarCLV && r.prePartido);
+}
+
+export function filtrarCombos140(registros = []) {
+  return (registros || [])
+    .map(normalizarRegistro)
+    .filter((r) => r.tipo === 'combo_140');
+}
+
 export function leerRegistro() {
   try {
     const raw = store()?.getItem(KEY);
     const arr = raw ? JSON.parse(raw) : [];
-    return Array.isArray(arr) ? arr : [];
+    return Array.isArray(arr) ? arr.map(normalizarRegistro) : [];
   } catch (e) { return []; }
 }
 
 export function guardarRegistro(arr) {
   const s = store();
   if (!s) throw new Error('Sin almacenamiento local en este navegador');
-  s.setItem(KEY, JSON.stringify(arr));
+  const normalizados = (Array.isArray(arr) ? arr : []).map(normalizarRegistro);
+  s.setItem(KEY, JSON.stringify(normalizados));
 }
 
 const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const r2 = (v) => (typeof v === 'number' && Number.isFinite(v) ? +v.toFixed(2) : null);
 
-export function entradaDesdeSimulacion(data, ligaKey, cuotas = {}, picks = []) {
+export function entradaDesdeSimulacion(data, ligaKey, cuotas = {}, picks = [], opts = {}) {
   const rp = data.resultProbs;
   const cp = data.cornerProbs;
   const limpias = {};
   for (const [k, v] of Object.entries(cuotas)) if (Number.isFinite(v) && v > 1) limpias[k] = v;
-  return {
+  const picksArr = Array.isArray(picks) ? [...picks] : [];
+  const esCombo = Boolean(opts?.esCombinada) || picksArr.length >= 2;
+  const prePartido = opts?.prePartido !== undefined ? Boolean(opts.prePartido) : true;
+
+  return normalizarRegistro({
     id: nuevoId(),
     creado: new Date().toISOString(),
     liga: ligaKey,
@@ -52,15 +124,20 @@ export function entradaDesdeSimulacion(data, ligaKey, cuotas = {}, picks = []) {
     },
     corners: cp ? { over7: r2(cp.over7), over8: r2(cp.over8), over9: r2(cp.over9), over10: r2(cp.over10) } : null,
     cuotas: limpias,
-    picks: Array.isArray(picks) ? [...picks] : [],
+    picks: picksArr,
+    tipo: esCombo ? 'combo_140' : 'sencilla',
+    legs: esCombo ? picksArr : [],
+    prePartido,
+    auditarCLV: !esCombo && prePartido,
     apuesta: null,
     resultado: null,
-  };
+  });
 }
 
 export function agregarEntrada(entrada) {
   const arr = leerRegistro();
-  
+  const entradaNorm = normalizarRegistro(entrada);
+
   const arraysIguales = (a, b) => {
     if (!Array.isArray(a) || !Array.isArray(b)) return false;
     if (a.length !== b.length) return false;
@@ -69,25 +146,26 @@ export function agregarEntrada(entrada) {
     return sa === sb;
   };
 
-  const i = arr.findIndex(e => 
-    !e.resultado && 
-    e.liga === entrada.liga && 
-    e.local === entrada.local && 
-    e.visitante === entrada.visitante &&
-    arraysIguales(e.picks, entrada.picks)
+  const i = arr.findIndex(e =>
+    !e.resultado &&
+    e.liga === entradaNorm.liga &&
+    e.local === entradaNorm.local &&
+    e.visitante === entradaNorm.visitante &&
+    e.tipo === entradaNorm.tipo &&
+    arraysIguales(e.picks, entradaNorm.picks)
   );
 
   let reemplazada = false;
-  if (i >= 0) { 
-    entrada.id = arr[i].id; 
-    arr[i] = entrada; 
-    reemplazada = true; 
+  if (i >= 0) {
+    entradaNorm.id = arr[i].id;
+    arr[i] = entradaNorm;
+    reemplazada = true;
   } else {
-    arr.push(entrada);
+    arr.push(entradaNorm);
   }
-  
+
   guardarRegistro(arr);
-  return { reemplazada, id: entrada.id, total: arr.length };
+  return { reemplazada, id: entradaNorm.id, total: arr.length };
 }
 
 export function actualizarResultado(id, { gl, gv, corners = null, apCuota = null, apMonto = null }) {
@@ -162,6 +240,7 @@ export function guardarCuotas(id, mapa) {
     if (Number.isFinite(n) && n > 1) nuevas[k] = +n.toFixed(2); else delete nuevas[k];
   }
   e.cuotas = nuevas;
+  if (nuevas.combinada != null) e.cuotaEntrada = nuevas.combinada;
   guardarRegistro(arr);
   return e;
 }
@@ -187,6 +266,7 @@ export function guardarCierre(id, mapa, { fuente = 'manual', minutos = null } = 
   }
   if (!Object.keys(limpio).length) throw new Error('Cargá al menos una cuota de cierre (mayor a 1).');
   e.cierre = Object.assign({}, e.cierre || {}, limpio);
+  if (limpio.combinada != null) e.cuotaCierre = limpio.combinada;
   e.cierreTs = new Date().toISOString();
   e.cierreFuente = fuente;
   if (Number.isFinite(minutos)) e.cierreMin = Math.round(minutos); else delete e.cierreMin;
@@ -231,7 +311,7 @@ export function importarEntradas(nuevas) {
     const valida = e && e.id && e.liga && e.local && e.visitante && e.prob
       && ['local', 'empate', 'visitante'].every(k => Number.isFinite(e.prob[k]));
     if (!valida || ids.has(e.id)) { omitidas++; continue; }
-    arr.push(e); ids.add(e.id); agregadas++;
+    arr.push(normalizarRegistro(e)); ids.add(e.id); agregadas++;
   }
   guardarRegistro(arr);
   return { agregadas, omitidas };
@@ -362,8 +442,10 @@ function cuotasEfectivas(e) {
 
 export function filasCLV(entradas) {
   const out = [];
-  for (const e of entradas) {
+  for (const raw of (entradas || [])) {
+    const e = normalizarRegistro(raw);
     if (!e || !e.cierre || !Array.isArray(e.picks)) continue;
+    if (e.tipo === 'combo_140' || e.auditarCLV === false || !e.prePartido) continue;
     if (Number.isFinite(e.cierreMin) && e.cierreMin > CIERRE_MAX_MIN) continue;
     const cuotas = cuotasEfectivas(e);
     const claves = e.picks.length >= 2 ? [...e.picks, 'combinada'] : e.picks;
@@ -438,8 +520,41 @@ export function analizarCLV(entradas) {
   return { resumen, nivel: nivelCLV(resumen), porLiga: estadoPorLiga(entradas), porMercado: clvPorMercado(filas) };
 }
 
+export function resumirCombos140(entradas = []) {
+  const combos = filtrarCombos140(entradas);
+  const resueltos = combos.filter(e => e.resultado && Number.isFinite(e.resultado.gl) && Number.isFinite(e.resultado.gv));
+  let hits = 0, total = 0, retsU = [], retsMonto = [], montoTotal = 0;
+  for (const e of resueltos) {
+    const hit = hitCombinada(e);
+    if (hit == null) continue;
+    total++;
+    if (hit) hits++;
+    const cuota = e.cuotas?.combinada ?? e.cuotaEntrada ?? e.apuesta?.cuota ?? null;
+    if (Number.isFinite(cuota) && cuota > 1) {
+      retsU.push(hit ? cuota - 1 : -1);
+      if (e.apuesta && Number.isFinite(e.apuesta.monto) && e.apuesta.monto > 0) {
+        const m = e.apuesta.monto;
+        montoTotal += m;
+        retsMonto.push(hit ? m * (cuota - 1) : -m);
+      }
+    }
+  }
+  const roiU = retsU.length ? (retsU.reduce((a, b) => a + b, 0) / retsU.length) * 100 : null;
+  const roiMonto = montoTotal > 0 ? (retsMonto.reduce((a, b) => a + b, 0) / montoTotal) * 100 : null;
+  return {
+    totalGuardados: combos.length,
+    pendientes: combos.length - resueltos.length,
+    resueltos: total,
+    hits,
+    rate: total ? (hits / total) * 100 : null,
+    roiU,
+    roiMonto,
+  };
+}
+
 export function evaluar(entradas) {
-  const res = entradas.filter(e => e.resultado && Number.isFinite(e.resultado.gl) && Number.isFinite(e.resultado.gv) && e.prob);
+  const auditables = filtrarParaAuditoria(entradas);
+  const res = auditables.filter(e => e.resultado && Number.isFinite(e.resultado.gl) && Number.isFinite(e.resultado.gv) && e.prob);
   const b3Modelo = [], b3ModC = [], b3Mkt = [], dMkt = [];
   const mk = {
     local: new BrierVs('Local gana'), empate: new BrierVs('Empate'), visitante: new BrierVs('Visitante gana'),
@@ -506,7 +621,7 @@ export function evaluar(entradas) {
   })).filter(c => c.n > 0);
 
   const lectura = [];
-  lectura.push(n >= META_PARTIDOS ? `Resueltas: ${n} (ya pasaste las ${META_PARTIDOS} recomendadas).` : `Resueltas: ${n} de ${META_PARTIDOS} recomendadas (${entradas.length - n} pendientes).`);
+  lectura.push(n >= META_PARTIDOS ? `Resueltas: ${n} (ya pasaste las ${META_PARTIDOS} recomendadas).` : `Resueltas: ${n} de ${META_PARTIDOS} recomendadas (${auditables.length - n} pendientes).`);
   if (n < 30) lectura.push('Muestra muy chica: todavía no saques conclusiones.');
   else if (conCuotas1x2 < 30) lectura.push('Hay pocas con cuotas 1X2 cargadas: sin cuota no se puede comparar contra la casa.');
   else if (b1x2.z != null) {
@@ -523,16 +638,18 @@ export function evaluar(entradas) {
     if (malos.length) lectura.push(`Calibración floja: ${malos.join(', ')}.`);
   }
 
-  const clv = analizarCLV(entradas);
+  const clv = analizarCLV(auditables);
   if (clv.resumen.n > 0) {
     const txt = { pocos: 'todavía pocos picks para concluir', confirmada: 'ventaja confirmada', observacion: 'positivo pero sin confirmar', sin_ventaja: 'sin evidencia de ventaja' }[clv.nivel];
     lectura.push('CLV: ' + (clv.resumen.media >= 0 ? '+' : '') + clv.resumen.media.toFixed(2) + '% en ' + clv.resumen.n + ' picks con cierre (' + clv.resumen.pctPositivo + '% positivos) → ' + txt + '.');
-  } else if (entradas.length) {
+  } else if (auditables.length) {
     lectura.push('Sin cuotas de cierre cargadas: no se puede medir si le ganás al mercado. Cargalas en "Pendientes" antes del partido.');
   }
 
+  const combos = resumirCombos140(entradas);
+
   return {
-    n, pendientes: entradas.length - n, meta: META_PARTIDOS, conCuotas1x2, clv,
+    n, pendientes: auditables.length - n, meta: META_PARTIDOS, conCuotas1x2, clv, combos,
     b1x2, mercados: Object.values(mk).map(m => m.summary()).filter(s => s.n > 0),
     escaneo, pool, calibracion, lectura,
   };
@@ -550,6 +667,7 @@ if (typeof document !== 'undefined' && document.getElementById('reg-pendientes')
   const fechaCorta = (iso) => (iso ? String(iso) : '').slice(0, 10);
 
   const parseNum = (t) => { const n = parseFloat(String(t ?? '').replace(',', '.')); return Number.isFinite(n) && n > 1 ? n : null; };
+  let filtroCarril = 'todas'; // 'todas' | 'sencilla' | 'combo_140'
 
   function textoEV(e, key, cuota) {
     let prob, merc;
@@ -594,7 +712,7 @@ if (typeof document !== 'undefined' && document.getElementById('reg-pendientes')
   function cierreHtml(e) {
     const picks = e.picks || [];
     if (!picks.length) return '';
-    const combinada = picks.length >= 2;
+    const combinada = e.tipo === 'combo_140' || picks.length >= 2;
     const filas = clavesCuota(e).map(k => {
       const lab = k === 'combinada' ? 'Cuota del ticket' : (MERCADOS.find(m => m.key === k)?.label || k);
       const cuota = e.cuotas?.[k] ?? null;
@@ -603,14 +721,14 @@ if (typeof document !== 'undefined' && document.getElementById('reg-pendientes')
         <div class="field-row" style="grid-template-columns:1.3fr 1fr 1fr;margin-bottom:2px;align-items:center;"><span style="font-size:.78rem;">${esc(lab)}</span>
           <input type="text" inputmode="decimal" data-ev="1" data-id="${esc(e.id)}" data-key="${esc(k)}" id="cq-${esc(e.id)}-${esc(k)}" placeholder="1.85" value="${cuota ?? ''}" style="padding:8px;text-align:center;">
           <input type="text" inputmode="decimal" id="cl-${esc(e.id)}-${esc(k)}" placeholder="1.80" value="${e.cierre?.[k] ?? ''}" style="padding:8px;text-align:center;"></div>
-        <div id="ev-${esc(e.id)}-${esc(k)}" style="font-size:.7rem;color:${t.color};">${t.texto}</div></div>`;
+        <div id="ev-${esc(e.id)}-${esc(k)}" style="font-size:.7rem;color:${t.color};">${esc(t.texto)}</div></div>`;
     }).join('');
     const detalle = combinada
-      ? `<div style="margin:0 0 8px;font-size:.74rem;color:${dim};line-height:1.5;">${picks.map(k => esc(MERCADOS.find(m => m.key === k)?.label || k) + ' · modelo ' + f1(MERCADOS.find(m => m.key === k)?.p(e))).join('<br>')}<br><em>La probabilidad combinada multiplica las de cada pick (asume que son independientes).</em></div>`
+      ? `<div style="margin:0 0 8px;font-size:.74rem;color:${dim};line-height:1.5;">${picks.map(k => esc((MERCADOS.find(m => m.key === k)?.label || k) + ' · modelo ' + f1(MERCADOS.find(m => m.key === k)?.p(e)))).join('<br>')}<br><em>Carril combo_140: excluido de CLV/Brier oficial.</em></div>`
       : '';
     const estado = e.cierreTs ? `<p style="margin:4px 0 8px;font-size:.72rem;color:var(--green);">Cierre guardado (${esc(e.cierreFuente || 'manual')}${Number.isFinite(e.cierreMin) ? ', ' + e.cierreMin + ' min antes' : ''}).</p>` : '';
     const cab = `<div class="field-row" style="grid-template-columns:1.3fr 1fr 1fr;margin-bottom:4px;"><span></span><small style="color:${dim};text-align:center;">Cuota casa</small><small style="color:${dim};text-align:center;">Cierre</small></div>`;
-    const titulo = combinada ? `🎟️ Combinada <small style="color:${dim};font-weight:400;">(${picks.length} picks · una sola cuota)</small>` : `💰 Cuota <small style="color:${dim};font-weight:400;">(cierre = justo antes del partido)</small>`;
+    const titulo = combinada ? `🎟️ combo_140 <small style="color:${dim};font-weight:400;">(${picks.length} picks · fuera de CLV)</small>` : `💰 Cuota <small style="color:${dim};font-weight:400;">(cierre = justo antes del partido)</small>`;
     return `<p style="margin:8px 0 6px;font-size:.78rem;font-weight:600;">${titulo}</p>${detalle}${cab}${filas}${estado}
       <div style="margin-bottom:10px;"><button data-accion="guardar-cuotas" data-id="${esc(e.id)}" style="margin-right:8px;padding:8px 12px;font-size:.78rem;">Guardar cuotas</button><button data-accion="traer-cierre" data-id="${esc(e.id)}" style="padding:8px 12px;font-size:.78rem;">Traer cierre de Bzzoiro</button></div>`;
   }
@@ -629,9 +747,12 @@ if (typeof document !== 'undefined' && document.getElementById('reg-pendientes')
 
   function cardPendiente(e) {
     const p = e.prob || {};
+    const badge = e.tipo === 'combo_140'
+      ? `<span style="font-size:.7rem;padding:2px 6px;border-radius:4px;background:rgba(234,179,8,.16);color:var(--yellow);">combo_140</span>`
+      : `<span style="font-size:.7rem;padding:2px 6px;border-radius:4px;background:rgba(34,197,94,.14);color:var(--green);">sencilla</span>`;
     return `<div class="card">
-      <h3 style="font-size:.95rem;">${esc(e.local)} vs ${esc(e.visitante)}</h3>
-      <p style="margin:0 0 8px;font-size:.75rem;color:${dim};">${esc(e.ligaNombre)} · guardada ${fechaCorta(e.creado)} · L ${f1(p.local)}% E ${f1(p.empate)}% V ${f1(p.visitante)}%</p>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><h3 style="font-size:.95rem;margin:0;">${esc(e.local)} vs ${esc(e.visitante)}</h3>${badge}</div>
+      <p style="margin:4px 0 8px;font-size:.75rem;color:${dim};">${esc(e.ligaNombre)} · guardada ${fechaCorta(e.creado)} · L ${f1(p.local)}% E ${f1(p.empate)}% V ${f1(p.visitante)}%</p>
       ${(e.picks && e.picks.length) ? `<p style="margin:0 0 8px;font-size:.75rem;color:var(--green);">🎯 ${e.picks.map(k => esc(MERCADOS.find(m => m.key === k)?.label || k)).join(' · ')}</p>` : ''}
       <div class="field-row" style="margin-bottom:8px;grid-template-columns:1fr 1fr 1fr;">
         <input type="text" inputmode="numeric" id="gl-${esc(e.id)}" placeholder="goles local" style="padding:8px;text-align:center;">
@@ -648,7 +769,8 @@ if (typeof document !== 'undefined' && document.getElementById('reg-pendientes')
   function cardResuelta(e) {
     const r = e.resultado;
     const apTxt = (e.apuesta && Number.isFinite(e.apuesta.cuota)) ? ` · 💰 ${e.apuesta.cuota} × $${e.apuesta.monto}` : '';
-    return `<div class="compare-row" style="grid-template-columns:1.6fr .7fr auto;"><span>${esc(e.local)} vs ${esc(e.visitante)}<br><small style="color:${dim};">${fechaCorta(e.creado)}${apTxt}</small></span><span class="grid-plain"><strong>${r.gl}-${r.gv}</strong>${Number.isFinite(r.corners) ? `<br><small>${r.corners} córn.</small>` : ''}</span><span><button data-accion="reabrir" data-id="${esc(e.id)}" style="padding:6px 10px;font-size:.75rem;">↩︎</button></span></div>`;
+    const tipoTxt = e.tipo === 'combo_140' ? ' · combo_140' : '';
+    return `<div class="compare-row" style="grid-template-columns:1.6fr .7fr auto;"><span>${esc(e.local)} vs ${esc(e.visitante)}<br><small style="color:${dim};">${fechaCorta(e.creado)}${tipoTxt}${apTxt}</small></span><span class="grid-plain"><strong>${r.gl}-${r.gv}</strong>${Number.isFinite(r.corners) ? `<br><small>${r.corners} córn.</small>` : ''}</span><span><button data-accion="reabrir" data-id="${esc(e.id)}" style="padding:6px 10px;font-size:.75rem;">↩︎</button></span></div>`;
   }
 
   const NIVEL_TXT = { pocos: ['Pocos datos', dim], confirmada: ['✅ Ventaja confirmada', 'var(--green)'], observacion: ['🟡 Positivo, sin confirmar', 'var(--yellow)'], sin_ventaja: ['❌ Sin ventaja', 'var(--red)'] };
@@ -659,7 +781,7 @@ if (typeof document !== 'undefined' && document.getElementById('reg-pendientes')
     if (!el) return;
     const r = clv.resumen;
     if (!r.n) {
-      el.innerHTML = `<p style="color:${dim};font-size:.85rem;line-height:1.5;">${hayEntradas ? 'Todavía no hay picks con cuota de cierre.' : 'Todavía no guardaste predicciones.'}<br>El CLV compara la cuota a la que apostaste con la cuota justo antes del partido. Si es positivo de forma sostenida (100+ picks), tenés ventaja real; el ROI solo puede ser suerte. Cargá la cuota en la app al guardar el pick y el cierre en "Pendientes".</p>`;
+      el.innerHTML = `<p style="color:${dim};font-size:.85rem;line-height:1.5;">${hayEntradas ? 'Todavía no hay sencillas auditables con cuota de cierre.' : 'Todavía no guardaste predicciones.'}<br>El CLV compara la cuota a la que apostaste con la cuota justo antes del partido. Los tickets <code>combo_140</code> se excluyen automáticamente de esta auditoría.</p>`;
       return;
     }
     const [nt, nc] = NIVEL_TXT[clv.nivel];
@@ -671,7 +793,7 @@ if (typeof document !== 'undefined' && document.getElementById('reg-pendientes')
     const filasMk = clv.porMercado.map(m => `<div class="compare-row" style="grid-template-columns:1.6fr .6fr 1fr;"><span>${esc(m.label)}</span><span class="grid-plain">${m.n}</span><span class="grid-plain" style="color:${m.media > 0 ? 'var(--green)' : 'var(--red)'}">${sg(m.media)}% · ${m.pctPositivo}% +</span></div>`).join('');
     el.innerHTML = `<div class="card" style="border:2px solid ${nc};"><h3 style="color:${nc};">${nt} <small>(${r.n} picks con cierre)</small></h3>
         <div class="compare-row" style="grid-template-columns:1fr 1fr 1fr 1fr;"><span>CLV medio</span><span class="grid-plain" style="color:${r.media > 0 ? 'var(--green)' : 'var(--red)'}">${sg(r.media)}%</span><span class="grid-plain">mediana ${sg(r.mediana)}%</span><span class="grid-plain">${r.pctPositivo}% positivos</span></div>
-        <p style="margin:8px 0 0;font-size:.75rem;color:${dim};line-height:1.5;">z = ${r.z == null ? '—' : r.z.toFixed(2)} (confirma con z > ${Z} y ≥ ${CLV_FIRME_N} picks). CLV = cuota apostada / cuota de cierre − 1. Compará siempre contra una cuota de cierre de la misma casa o de una casa de margen parecido: si el cierre viene de otra fuente con otro margen, el número se sesga.</p></div>
+        <p style="margin:8px 0 0;font-size:.75rem;color:${dim};line-height:1.5;">z = ${r.z == null ? '—' : r.z.toFixed(2)} (confirma con z > ${Z} y ≥ ${CLV_FIRME_N} picks). CLV = cuota apostada / cuota de cierre − 1.</p></div>
       <h3 class="corner-team-title">Estado por liga (evidencia real)</h3>${filasLiga || ''}
       <h3 class="corner-team-title">Por mercado</h3><div class="card">${filasMk}</div>`;
   }
@@ -680,44 +802,65 @@ if (typeof document !== 'undefined' && document.getElementById('reg-pendientes')
     try {
       const arr = leerRegistro();
       const ev = evaluar(arr);
-      
-      try { renderCLV(ev.clv, arr.length > 0); } catch (err) { console.error('Error CLV', err); $('reg-clv').innerHTML = '<p style="color:red">Error cargando CLV: '+err.message+'</p>'; }
+      const filtrados = filtroCarril === 'sencilla'
+        ? arr.filter(e => e.tipo === 'sencilla')
+        : filtroCarril === 'combo_140'
+          ? arr.filter(e => e.tipo === 'combo_140')
+          : arr;
 
-      const pend = arr.filter(e => !e.resultado).sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
-      const resu = arr.filter(e => e.resultado).sort((a, b) => (b.resuelto || '').localeCompare(a.resuelto || ''));
+      try { renderCLV(ev.clv, arr.length > 0); } catch (err) { console.error('Error CLV', err); if ($('reg-clv')) $('reg-clv').innerHTML = `<p style="color:red">Error cargando CLV: ${esc(err.message)}</p>`; }
+
+      const pend = filtrados.filter(e => !e.resultado).sort((a, b) => (b.creado || '').localeCompare(a.creado || ''));
+      const resu = filtrados.filter(e => e.resultado).sort((a, b) => (b.resuelto || '').localeCompare(a.resuelto || ''));
 
       try {
-        $('reg-resumen').innerHTML = `<div class="compare-row"><span>Guardadas</span><span class="grid-plain">${arr.length}</span><span class="grid-plain"></span><span class="grid-plain"></span></div>
+        const c = ev.combos;
+        $('reg-resumen').innerHTML = `<div class="compare-row"><span>Guardadas (total)</span><span class="grid-plain">${arr.length}</span><span class="grid-plain">sencillas ${arr.length - c.totalGuardados}</span><span class="grid-plain">combo_140 ${c.totalGuardados}</span></div>
           <div class="compare-row"><span>Pendientes de resultado</span><span class="grid-plain">${pend.length}</span><span class="grid-plain"></span><span class="grid-plain"></span></div>
-          <div class="compare-row"><span>Resueltas</span><span class="grid-plain">${ev.n} / ${ev.meta}</span><span class="grid-plain"></span><span class="grid-plain"></span></div>
+          <div class="compare-row"><span>Resueltas (auditoría)</span><span class="grid-plain">${ev.n} / ${ev.meta}</span><span class="grid-plain">combo_140 ${c.resueltos}</span><span class="grid-plain">${c.roiU != null ? (c.roiU >= 0 ? '+' : '') + f1(c.roiU) + '% u' : '—'}</span></div>
+          <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+            <button data-carril="todas" style="padding:5px 10px;font-size:.75rem;opacity:${filtroCarril === 'todas' ? 1 : .65}">Todas</button>
+            <button data-carril="sencilla" style="padding:5px 10px;font-size:.75rem;opacity:${filtroCarril === 'sencilla' ? 1 : .65}">Auditoría (Sencillas)</button>
+            <button data-carril="combo_140" style="padding:5px 10px;font-size:.75rem;opacity:${filtroCarril === 'combo_140' ? 1 : .65}">Combos (combo_140)</button>
+          </div>
           <div class="semaforo-track" style="margin-top:8px;"><div class="semaforo-fill" style="width:${Math.min(100, ev.n / ev.meta * 100)}%;background:var(--green)"></div></div>`;
-      } catch (err) { $('reg-resumen').innerHTML = '<p style="color:red">Error Resumen: '+err.message+'</p>'; }
+      } catch (err) { if ($('reg-resumen')) $('reg-resumen').innerHTML = `<p style="color:red">Error Resumen: ${esc(err.message)}</p>`; }
 
       try {
-        $('reg-pendientes').innerHTML = pend.length ? pend.map(cardPendiente).join('') : `<p style="color:${dim};font-size:.85rem;">No hay predicciones pendientes.</p>`;
-      } catch (err) { $('reg-pendientes').innerHTML = '<p style="color:red">Error Pendientes: '+err.message+'</p>'; }
+        $('reg-pendientes').innerHTML = pend.length ? pend.map(cardPendiente).join('') : `<p style="color:${dim};font-size:.85rem;">No hay predicciones pendientes en este filtro.</p>`;
+      } catch (err) { if ($('reg-pendientes')) $('reg-pendientes').innerHTML = `<p style="color:red">Error Pendientes: ${esc(err.message)}</p>`; }
 
       try {
-        $('reg-resueltas').innerHTML = resu.length ? `<div class="card">${resu.slice(0, 30).map(cardResuelta).join('')}</div>` : `<p style="color:${dim};font-size:.85rem;">Todavía no cargaste resultados.</p>`;
-      } catch (err) { $('reg-resueltas').innerHTML = '<p style="color:red">Error Resueltas: '+err.message+'</p>'; }
+        $('reg-resueltas').innerHTML = resu.length ? `<div class="card">${resu.slice(0, 30).map(cardResuelta).join('')}</div>` : `<p style="color:${dim};font-size:.85rem;">Todavía no cargaste resultados en este filtro.</p>`;
+      } catch (err) { if ($('reg-resueltas')) $('reg-resueltas').innerHTML = `<p style="color:red">Error Resueltas: ${esc(err.message)}</p>`; }
 
-      if (!ev.n) { 
-        try { $('reg-eval').innerHTML = `<p style="color:${dim};font-size:.85rem;">La evaluación aparece cuando cargues el primer resultado.</p>`; } catch(e){}
-        return; 
+      if (!ev.n) {
+        try {
+          if ($('reg-eval')) {
+            const c = ev.combos;
+            $('reg-eval').innerHTML = `<p style="color:${dim};font-size:.85rem;">La evaluación de auditoría aparece cuando cargues el primer resultado de sencilla.${c.totalGuardados ? ` (Combos combo_140 guardados: ${c.totalGuardados}, resueltos: ${c.resueltos})` : ''}</p>`;
+          }
+        } catch (e) {}
+        return;
       }
 
       const lectura = ev.lectura.map(t => `<p style="margin:0 0 6px;font-size:.85rem;">• ${esc(t)}</p>`).join('');
-      const filasMk = ev.mercados.map(s => `<div class="compare-row"><span>${s.label}</span><span class="grid-plain">${s.n}</span><span class="grid-plain">${f3(s.bModelo)} vs ${f3(s.bMercado)}</span><span class="grid-plain" style="color:${col(s.z)}">${s.mejora >= 0 ? '+' : ''}${f1(s.mejora)}% ${senal(s.z)}</span></div>`).join('');
+      const filasMk = ev.mercados.map(s => `<div class="compare-row"><span>${esc(s.label)}</span><span class="grid-plain">${s.n}</span><span class="grid-plain">${f3(s.bModelo)} vs ${f3(s.bMercado)}</span><span class="grid-plain" style="color:${col(s.z)}">${s.mejora >= 0 ? '+' : ''}${f1(s.mejora)}% ${senal(s.z)}</span></div>`).join('');
       const filasEs = ev.escaneo.map(e => {
         const c = e.n >= ESCANEO_MIN_N && e.z != null && e.z > Z ? 'var(--green)' : e.roi > 0 ? 'var(--yellow)' : 'var(--red)';
-        return `<div class="compare-row"><span>${e.label}${e.n < ESCANEO_MIN_N ? ' ⚠️' : ''}</span><span class="grid-plain">${e.n} · ${f1(e.rate)}%</span><span class="grid-plain">EV ${e.evMedio.toFixed(2)}</span><span class="grid-plain" style="color:${c}">${e.roi >= 0 ? '+' : ''}${f1(e.roi)}%${e.se != null ? ` ±${f1(e.se)}` : ''}</span></div>`;
+        return `<div class="compare-row"><span>${esc(e.label)}${e.n < ESCANEO_MIN_N ? ' ⚠️' : ''}</span><span class="grid-plain">${e.n} · ${f1(e.rate)}%</span><span class="grid-plain">EV ${e.evMedio.toFixed(2)}</span><span class="grid-plain" style="color:${c}">${e.roi >= 0 ? '+' : ''}${f1(e.roi)}%${e.se != null ? ` ±${f1(e.se)}` : ''}</span></div>`;
       }).join('');
-      const filasCal = ev.calibracion.map(c => { const d = c.frecReal - c.probMedia; const cc = Math.abs(d) >= 8 ? 'var(--red)' : Math.abs(d) >= 4 ? 'var(--yellow)' : 'var(--green)'; return `<div class="compare-row"><span>${c.label}</span><span class="grid-plain">${c.n}</span><span class="grid-plain">pred ${f1(c.probMedia)}%</span><span class="grid-plain" style="color:${cc}">real ${f1(c.frecReal)}%</span></div>`; }).join('');
+      const filasCal = ev.calibracion.map(c => { const d = c.frecReal - c.probMedia; const cc = Math.abs(d) >= 8 ? 'var(--red)' : Math.abs(d) >= 4 ? 'var(--yellow)' : 'var(--green)'; return `<div class="compare-row"><span>${esc(c.label)}</span><span class="grid-plain">${c.n}</span><span class="grid-plain">pred ${f1(c.probMedia)}%</span><span class="grid-plain" style="color:${cc}">real ${f1(c.frecReal)}%</span></div>`; }).join('');
       const b = ev.b1x2;
+      const c = ev.combos;
 
       try {
         $('reg-eval').innerHTML = `
-          <div class="card" style="border:2px solid var(--green);"><h3>🧭 Lectura <small>(${ev.n} resueltas)</small></h3>${lectura}</div>
+          <div class="card" style="border:2px solid var(--green);"><h3>🧭 Lectura <small>(${ev.n} sencillas resueltas)</small></h3>${lectura}</div>
+          <div class="card" style="border:1px solid var(--yellow);"><h3>🎟️ Carril combo_140 <small>(fuera de auditoría CLV)</small></h3>
+            <div class="compare-row"><span>Tickets</span><span class="grid-plain">${c.totalGuardados} guardados</span><span class="grid-plain">${c.resueltos} resueltos</span><span class="grid-plain">${c.rate != null ? f1(c.rate) + '% acierto' : '—'}</span></div>
+            <div class="compare-row"><span>Rendimiento</span><span class="grid-plain">${c.roiU != null ? (c.roiU >= 0 ? '+' : '') + f1(c.roiU) + '% / u' : '—'}</span><span class="grid-plain">${c.roiMonto != null ? (c.roiMonto >= 0 ? '+' : '') + f1(c.roiMonto) + '% / $' : '—'}</span><span class="grid-plain"></span></div>
+          </div>
           <div class="card"><h3>1X2 <small>(Brier, menor = mejor)</small></h3>
             <div class="compare-row"><span>Modelo (todas)</span><span class="grid-plain">${f3(b.modelo)}</span><span class="grid-plain">n ${b.n}</span><span class="grid-plain"></span></div>
             <div class="compare-row"><span>Modelo (con cuotas)</span><span class="grid-plain">${f3(b.modeloCuota)}</span><span class="grid-plain">n ${b.nCuota}</span><span class="grid-plain"></span></div>
@@ -734,13 +877,23 @@ if (typeof document !== 'undefined' && document.getElementById('reg-pendientes')
             <div class="compare-row compare-head"><span>Mercado</span><span>n</span><span>Predicho</span><span>Real</span></div>
             ${filasCal}
             <p style="margin:10px 0 0;font-size:.78rem;color:${dim};line-height:1.5;">Si lo predicho y lo real se alejan 8 puntos o más (rojo), el modelo está mal calibrado en ese mercado.</p></div>`;
-      } catch (err) { $('reg-eval').innerHTML = '<p style="color:red">Error Evaluación: '+err.message+'</p>'; }
+      } catch (err) { if ($('reg-eval')) $('reg-eval').innerHTML = `<p style="color:red">Error Evaluación: ${esc(err.message)}</p>`; }
 
     } catch (errorGlobal) {
       console.error('Error crítico en render:', errorGlobal);
-      document.getElementById('reg-pendientes').innerHTML = `<div class="card" style="border:2px solid var(--red);"><h3 style="color:var(--red);">Error al cargar el registro</h3><p style="font-size:0.85rem;">Ocurrió un problema al leer tus apuestas guardadas. Por favor, no borres nada e informa este mensaje: <br><br><code>${errorGlobal.message}</code></p></div>`;
+      const target = document.getElementById('reg-pendientes');
+      if (target) {
+        target.innerHTML = `<div class="card" style="border:2px solid var(--red);"><h3 style="color:var(--red);">Error al cargar el registro</h3><p style="font-size:0.85rem;">Ocurrió un problema al leer tus apuestas guardadas. Por favor, no borres nada e informa este mensaje: <br><br><code>${esc(errorGlobal.message)}</code></p></div>`;
+      }
     }
   }
+
+  $('reg-resumen')?.addEventListener('click', (ev) => {
+    const carril = ev.target?.dataset?.carril;
+    if (!carril) return;
+    filtroCarril = carril;
+    render();
+  });
 
   function entero(txt) {
     const t = String(txt ?? '').trim();
@@ -803,26 +956,25 @@ if (typeof document !== 'undefined' && document.getElementById('reg-pendientes')
 
   function exportarCSV(arr) {
     const resu = arr.filter(e => e.resultado && e.cuotas);
-    const enc = ['fecha','liga','partido','mercado','prob_modelo','cuota','ev','cuota_apostada','acierto','retorno_u','cuota_cierre','clv_pct'];
+    const enc = ['fecha','liga','partido','tipo_ticket','mercado','prob_modelo','cuota','ev','cuota_apostada','acierto','retorno_u','cuota_cierre','clv_pct'];
     const escap = (v) => { const t = String(v ?? ''); return /[",\n;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
     const fnum = (v, d = 2) => (v == null || !Number.isFinite(v)) ? '' : Number(v).toFixed(d);
     const lineas = [enc.join(';')];
-    for (const e of resu) {
+    for (const raw of resu) {
+      const e = normalizarRegistro(raw);
       const r = e.resultado;
       const partido = `${e.local} vs ${e.visitante}`;
       const fecha = (e.creado || '').slice(0, 10);
       const picks = e.picks || [];
-      if (picks.length >= 2) {
-        // Combinada: una sola cuota de ticket (e.cuotas.combinada), no por mercado individual.
-        // Antes esto se perdía por completo porque MERCADOS no tiene la key 'combinada'.
-        const cuota = e.cuotas['combinada'];
+      if (picks.length >= 2 || e.tipo === 'combo_140') {
+        const cuota = e.cuotas['combinada'] ?? e.cuotaEntrada;
         if (Number.isFinite(cuota)) {
           const prob = probCombinada(e);
           if (Number.isFinite(prob)) {
             const hit = hitCombinada(e);
             const ev = (prob / 100) * cuota;
             const label = 'Combinada: ' + picks.map(k => (MERCADO_POR_KEY[k]?.label || k)).join(' + ');
-            lineas.push([fecha, e.liga, partido, label, fnum(prob, 1), fnum(cuota), fnum(ev), fnum(e.apuesta?.cuota), hit == null ? '' : (hit ? 1 : 0), fnum(hit == null ? null : (hit ? cuota - 1 : -1)), fnum(e.cierre?.['combinada']), fnum(clvPct(cuota, e.cierre?.['combinada']))].map(escap).join(';'));
+            lineas.push([fecha, e.liga, partido, 'combo_140', label, fnum(prob, 1), fnum(cuota), fnum(ev), fnum(e.apuesta?.cuota), hit == null ? '' : (hit ? 1 : 0), fnum(hit == null ? null : (hit ? cuota - 1 : -1)), fnum(e.cierre?.['combinada']), fnum(clvPct(cuota, e.cierre?.['combinada']))].map(escap).join(';'));
           }
         }
         continue;
@@ -834,7 +986,7 @@ if (typeof document !== 'undefined' && document.getElementById('reg-pendientes')
         if (!Number.isFinite(prob)) continue;
         const hit = m.hit(r);
         const ev = (prob / 100) * cuota;
-        lineas.push([fecha, e.liga, partido, m.label, fnum(prob, 1), fnum(cuota), fnum(ev), fnum(e.apuesta?.cuota), hit ? 1 : 0, fnum(hit ? cuota - 1 : -1), fnum(e.cierre?.[m.key]), fnum(clvPct(cuota, e.cierre?.[m.key]))].map(escap).join(';'));
+        lineas.push([fecha, e.liga, partido, 'sencilla', m.label, fnum(prob, 1), fnum(cuota), fnum(ev), fnum(e.apuesta?.cuota), hit ? 1 : 0, fnum(hit ? cuota - 1 : -1), fnum(e.cierre?.[m.key]), fnum(clvPct(cuota, e.cierre?.[m.key]))].map(escap).join(';'));
       }
     }
     return '\ufeff' + lineas.join('\n');
@@ -848,7 +1000,7 @@ if (typeof document !== 'undefined' && document.getElementById('reg-pendientes')
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   }
 
-  $('reg-export').addEventListener('click', () => {
+  $('reg-export')?.addEventListener('click', () => {
     const arr = leerRegistro();
     if (!arr.length) { alert('No hay nada para exportar.'); return; }
     const hoy = new Date().toISOString().slice(0, 10);
@@ -856,7 +1008,7 @@ if (typeof document !== 'undefined' && document.getElementById('reg-pendientes')
     descargar(exportarCSV(arr), `picks_suertudo_${hoy}.csv`, 'text/csv;charset=utf-8;');
   });
 
-  $('reg-import').addEventListener('change', async (e) => {
+  $('reg-import')?.addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
     try {
@@ -868,3 +1020,4 @@ if (typeof document !== 'undefined' && document.getElementById('reg-pendientes')
 
   render();
 }
+```[cite: 8, 10]
