@@ -1020,4 +1020,3 @@ if (typeof document !== 'undefined' && document.getElementById('reg-pendientes')
 
   render();
 }
-```[cite: 8, 10]
