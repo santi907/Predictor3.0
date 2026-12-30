@@ -1,4 +1,3 @@
-// app-integracion.js (v4.4 - Conectado 100% con registro.js v12.2 / suertudo_registro_v1)
 import {
   fetchUpcomingLeagueEvents,
   findUpcomingEvent,
@@ -12,20 +11,6 @@ import {
   entradaDesdeSimulacion,
   agregarEntrada,
 } from './registro.js';
-
-export function agregarEntrada(entrada) {
-  if (!entrada || typeof entrada !== 'object') return null;
-  const lista = leerRegistro();
-  const idx = lista.findIndex((item) => item.id && item.id === entrada.id);
-  if (idx >= 0) {
-    lista[idx] = { ...lista[idx], ...entrada };
-  } else {
-    lista.unshift(entrada);
-  }
-  guardarRegistro(lista);
-  return entrada;
-}
-
 
 const STORAGE_PARAMS_KEY = 'pizarra_params_override';
 const STORAGE_TOKEN_KEY = 'bzzoiro_token';
@@ -47,6 +32,7 @@ function safeParseJson(raw, fallback) {
     return fallback;
   }
 }
+
 
 export async function cargarCarteleraLiga({
   leagueKey,
