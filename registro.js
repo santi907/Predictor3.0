@@ -1,30 +1,10 @@
-import {
-  fetchUpcomingLeagueEvents,
-  findUpcomingEvent,
-  fetchEventOdds,
-  resolverNombreEnLista,
-} from './api.js';
-import { generarPicks, stakeSugerido } from './picks.js';
-import {
-  leerRegistro,
-  guardarRegistro,
-  entradaDesdeSimulacion,
-  agregarEntrada,
-} from './registro.js';
+// registro.js (v12.2 definitivo - suertudo_registro_v1)
+import { findUpcomingEvent, fetchEventOdds } from './api.js';
+import { LIGAS } from './leagues.js';
 
-const STORAGE_PARAMS_KEY = 'pizarra_params_override';
-const STORAGE_TOKEN_KEY = 'bzzoiro_token';
-let carteleraSeq = 0;
+export const STORAGE_KEY = 'suertudo_registro_v1';
 
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function safeParseJson(raw, fallback) {
+function safeParse(raw, fallback) {
   try {
     const parsed = JSON.parse(raw);
     return parsed ?? fallback;
@@ -33,213 +13,140 @@ function safeParseJson(raw, fallback) {
   }
 }
 
-
-export async function cargarCarteleraLiga({
-  leagueKey,
-  leagueName,
-  equipos,
-  selectEl,
-  homeSelect,
-  awaySelect,
-  onSimular,
-}) {
-  if (!selectEl) return;
-  const seq = ++carteleraSeq;
-  selectEl.innerHTML = '<option value="">Cargando próximos partidos...</option>';
-
-  try {
-    const eventos = await fetchUpcomingLeagueEvents(leagueKey, leagueName, 14);
-    if (seq !== carteleraSeq) return;
-
-    if (!eventos.length) {
-      selectEl.innerHTML = '<option value="">Sin partidos próximos (14 días)</option>';
-      return;
-    }
-
-    selectEl.innerHTML = '<option value="">Cartelera rápida: elige un partido...</option>';
-    for (const ev of eventos) {
-      const home = resolverNombreEnLista(equipos, ev.home_team) || ev.home_team;
-      const away = resolverNombreEnLista(equipos, ev.away_team) || ev.away_team;
-      const fecha = ev.date ? ev.date.slice(0, 10) : '';
-      const opt = document.createElement('option');
-      opt.value = JSON.stringify({ id: ev.id, home, away, date: ev.date });
-      opt.textContent = `${fecha} · ${home} vs ${away}`;
-      selectEl.appendChild(opt);
-    }
-
-    selectEl.onchange = async () => {
-      if (!selectEl.value) return;
-      const partido = safeParseJson(selectEl.value, null);
-      if (!partido) return;
-
-      if (homeSelect && [...homeSelect.options].some((o) => o.value === partido.home)) {
-        homeSelect.value = partido.home;
-      }
-      if (awaySelect && [...awaySelect.options].some((o) => o.value === partido.away)) {
-        awaySelect.value = partido.away;
-      }
-      if (typeof onSimular === 'function') {
-        await onSimular(partido);
-      }
-    };
-  } catch (err) {
-    if (seq !== carteleraSeq) return;
-    selectEl.innerHTML = `<option value="">Error de cartelera: ${escapeHtml(err.message)}</option>`;
-  }
+export function leerRegistro() {
+  if (typeof localStorage === 'undefined') return [];
+  const data = safeParse(localStorage.getItem(STORAGE_KEY), []);
+  return Array.isArray(data) ? data : [];
 }
 
-export async function simularYEvaluarPartido({
-  leagueKey,
-  leagueName,
-  simData,
-  containerEl,
-  eventId = null,
-  ignorarConfig = false,
-}) {
-  let odds = null;
-  let resolvedEventId = eventId;
-  let oddsWarning = null;
+export function guardarRegistro(entradas) {
+  if (typeof localStorage === 'undefined') return [];
+  const normalizadas = Array.isArray(entradas) ? entradas : [];
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizadas));
+  return normalizadas;
+}
 
-  try {
-    if (!resolvedEventId) {
-      const ev = await findUpcomingEvent(leagueKey, leagueName, simData.homeTeam, simData.awayTeam);
-      resolvedEventId = ev?.id ?? null;
-    }
-    if (resolvedEventId) {
-      odds = await fetchEventOdds(resolvedEventId);
-    }
-  } catch (err) {
-    odds = null;
-    oddsWarning = err?.message || 'Sin cuotas en vivo';
-  }
+export function firmaEntrada(entrada) {
+  if (!entrada || typeof entrada !== 'object') return '';
+  const picks = Array.isArray(entrada.picks) ? [...entrada.picks].sort().join(',') : '';
+  const fecha = String(entrada.fecha || entrada.createdAt || '').slice(0, 10);
+  return [
+    entrada.liga || '',
+    entrada.local || '',
+    entrada.visitante || '',
+    picks,
+    entrada.esCombinada ? 'combo' : 'single',
+    fecha,
+  ].join('|').toLowerCase();
+}
 
-  const picks = generarPicks(simData, leagueKey, { ignorarConfig, odds });
-  renderizarPicksEV(containerEl, picks, {
-    leagueKey,
-    simData,
-    eventId: resolvedEventId,
-    oddsWarning,
+export function agregarEntrada(entrada) {
+  if (!entrada || typeof entrada !== 'object') return null;
+  const lista = leerRegistro();
+  const firmaNueva = firmaEntrada(entrada);
+
+  const idx = lista.findIndex((item) => {
+    if (entrada.id && item.id === entrada.id) return true;
+    return firmaNueva && firmaEntrada(item) === firmaNueva;
   });
 
-  return { eventId: resolvedEventId, odds, picks, oddsWarning };
-}
-
-function renderizarPicksEV(containerEl, picks, meta) {
-  if (!containerEl) return;
-
-  if (!picks.length) {
-    containerEl.innerHTML = '<p class="muted">Sin picks que superen los umbrales de esta liga.</p>';
-    containerEl.dataset.picksJson = '';
-    return;
+  if (idx >= 0) {
+    lista[idx] = {
+      ...lista[idx],
+      ...entrada,
+      cuotas: { ...(lista[idx].cuotas || {}), ...(entrada.cuotas || {}) },
+    };
+  } else {
+    lista.unshift(entrada);
   }
 
-  const aviso = meta.oddsWarning
-    ? `<div style="font-size:0.78rem;opacity:0.8;margin-bottom:6px;">⚠️ ${escapeHtml(meta.oddsWarning)}</div>`
-    : '';
-
-  containerEl.innerHTML =
-    aviso +
-    picks
-      .map((p, idx) => {
-        const badgeClass = p.pasa ? 'pick-card pick-ev-ok' : 'pick-card';
-        const cuotaTxt = p.cuota != null ? `@${Number(p.cuota).toFixed(2)}` : 'Sin cuota';
-        const evTxt = p.ev != null ? `EV ${Number(p.ev).toFixed(3)} (min ${p.filtro})` : 'EV N/D';
-        const kellyTxt = p.kelly != null ? `Kelly/4: ${p.kelly}%` : '';
-
-        return `
-          <label class="${badgeClass}" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;border:1px solid ${p.pasa ? '#16a34a' : '#334155'};background:${p.pasa ? 'rgba(22,163,74,0.12)' : 'transparent'};margin-bottom:8px;">
-            <input type="checkbox" class="pick-check" data-idx="${idx}" ${p.pasa ? 'checked' : ''} />
-            <div style="flex:1;">
-              <strong>${escapeHtml(p.label)}</strong>
-              <div style="font-size:0.85rem;opacity:0.9;">
-                Prob: ${escapeHtml(p.prob)}% · ${cuotaTxt} · ${evTxt} ${kellyTxt ? `· <b>${escapeHtml(kellyTxt)}</b>` : ''}
-              </div>
-            </div>
-          </label>
-        `;
-      })
-      .join('');
-
-  containerEl.dataset.picksJson = JSON.stringify({ meta, picks });
+  guardarRegistro(lista);
+  return idx >= 0 ? lista[idx] : entrada;
 }
 
-/**
- * Guarda en suertudo_registro_v1 usando la estructura exacta de registro.js v12.2
- */
-export function guardarPicksConCuotas(containerEl) {
-  if (!containerEl?.dataset.picksJson) return [];
-  const payload = safeParseJson(containerEl.dataset.picksJson, null);
-  if (!payload?.meta?.simData || !Array.isArray(payload.picks)) return [];
-
-  const { meta, picks } = payload;
-  const checkedIndices = new Set(
-    [...containerEl.querySelectorAll('.pick-check:checked')].map((el) => Number(el.dataset.idx))
-  );
-
-  const seleccionados = picks.filter((_, idx) => checkedIndices.has(idx));
-  if (!seleccionados.length) return [];
-
-  const baseStake = stakeSugerido(meta.leagueKey);
-  const guardados = [];
-
-  for (const p of seleccionados) {
-    const cuotas = {};
-    if (Number.isFinite(p.cuota) && p.cuota > 1) {
-      cuotas[p.key] = +Number(p.cuota).toFixed(2);
-    }
-
-    const entrada = entradaDesdeSimulacion(
-      meta.simData,
-      meta.leagueKey,
-      cuotas,
-      [p.key],
-      { esCombinada: false, prePartido: true }
-    );
-    entrada.eventId = meta.eventId ?? null;
-    entrada.stakePct = Number.isFinite(p.kelly) && p.kelly > 0 ? p.kelly : baseStake;
-
-    agregarEntrada(entrada);
-    guardados.push(entrada);
-  }
-
-  return guardados;
+export function actualizarEntrada(id, cambios) {
+  const lista = leerRegistro();
+  const idx = lista.findIndex((item) => item.id === id);
+  if (idx < 0) return null;
+  lista[idx] = { ...lista[idx], ...cambios };
+  guardarRegistro(lista);
+  return lista[idx];
 }
 
-export function exportarBackupUnificado(filename = 'suertudo-backup.json', { incluirToken = false } = {}) {
-  const payload = {
-    version: '4.4',
-    exportedAt: new Date().toISOString(),
-    entradas: leerRegistro(),
-    paramsOverride: safeParseJson(localStorage.getItem(STORAGE_PARAMS_KEY), null),
+export function eliminarEntrada(id) {
+  const lista = leerRegistro().filter((item) => item.id !== id);
+  guardarRegistro(lista);
+  return lista;
+}
+
+export function limpiarRegistro() {
+  return guardarRegistro([]);
+}
+
+export function entradaDesdeSimulacion(
+  simData,
+  leagueKey,
+  cuotas = {},
+  picks = [],
+  { esCombinada = false, prePartido = true } = {}
+) {
+  const ahora = new Date().toISOString();
+  const home = simData?.homeTeam || simData?.local || '';
+  const away = simData?.awayTeam || simData?.visitante || '';
+  const idBase = `${leagueKey || 'liga'}_${home}_${away}_${Date.now()}`
+    .replace(/\s+/g, '_')
+    .toLowerCase();
+
+  return {
+    id: idBase,
+    createdAt: ahora,
+    fecha: ahora.slice(0, 10),
+    liga: leagueKey,
+    ligaNombre: LIGAS?.[leagueKey]?.name || simData?.liga || leagueKey,
+    local: home,
+    visitante: away,
+    picks: Array.isArray(picks) ? [...picks] : [],
+    cuotas: cuotas && typeof cuotas === 'object' ? { ...cuotas } : {},
+    cuotaCierre: null,
+    clv: null,
+    stakePct: null,
+    esCombinada: Boolean(esCombinada),
+    prePartido: Boolean(prePartido),
+    eventId: null,
+    resultadoReal: null,
+    estado: 'pendiente',
+    probs: {
+      local: simData?.resultProbs?.local ?? null,
+      empate: simData?.resultProbs?.empate ?? null,
+      visitante: simData?.resultProbs?.visitante ?? null,
+      over15: simData?.over15 ?? null,
+      over25: simData?.over25 ?? null,
+      over35: simData?.over35 ?? null,
+      btts: simData?.btts ?? null,
+    },
   };
-  if (incluirToken) {
-    const token = localStorage.getItem(STORAGE_TOKEN_KEY);
-    if (token) payload.bzzoiroToken = token;
-  }
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
-export async function importarBackupUnificado(file) {
-  const text = await file.text();
-  const data = JSON.parse(text);
-  if (!data || typeof data !== 'object') {
-    throw new Error('Formato de backup inválido.');
-  }
-  const lista = Array.isArray(data.entradas) ? data.entradas : data.registro;
-  if (Array.isArray(lista)) {
+export async function traerCierre(entrada) {
+  if (!entrada || typeof entrada !== 'object') return null;
+  const ligaKey = entrada.liga;
+  const nombreLiga = LIGAS?.[ligaKey]?.name || entrada.ligaNombre || ligaKey;
+  const ev = await findUpcomingEvent(ligaKey, nombreLiga, entrada.local, entrada.visitante);
+  if (!ev?.id) return null;
+
+  const odds = await fetchEventOdds(ev.id);
+  if (!odds) return null;
+
+  const lista = leerRegistro();
+  const idx = lista.findIndex((item) => item.id === entrada.id || firmaEntrada(item) === firmaEntrada(entrada));
+  if (idx >= 0) {
+    lista[idx] = {
+      ...lista[idx],
+      eventId: ev.id,
+      cuotaCierre: odds,
+    };
     guardarRegistro(lista);
+    return lista[idx];
   }
-  if (data.paramsOverride && typeof data.paramsOverride === 'object') {
-    localStorage.setItem(STORAGE_PARAMS_KEY, JSON.stringify(data.paramsOverride));
-  }
-  if (typeof data.bzzoiroToken === 'string' && data.bzzoiroToken.trim()) {
-    localStorage.setItem(STORAGE_TOKEN_KEY, data.bzzoiroToken.trim());
-  }
-  return data;
+  return null;
 }
