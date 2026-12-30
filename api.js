@@ -1,5 +1,5 @@
 // ============================================================
-// api.js – llamadas a la API externa de Bzzoiro (v4.1)
+// api.js – llamadas a la API externa de Bzzoiro (v4.2)
 // ============================================================
 import { BZZOIRO_COUNTRY, TEAM_ALIASES } from './leagues.js';
 
@@ -364,4 +364,19 @@ export function normalizarOddsBzzoiro(raw) {
     odds.awayOver15 = odds.awayOver15 ?? num(item.odds_away_over_15 ?? item.away_over_15);
   }
   return odds;
+}
+
+export async function fetchMatchPrediction(eventOrLeagueKey, leagueDisplayName, homeName, awayName) {
+  let eventId = eventOrLeagueKey;
+  if (typeof eventOrLeagueKey === 'string' && homeName && awayName) {
+    const ev = await findUpcomingEvent(eventOrLeagueKey, leagueDisplayName, homeName, awayName);
+    eventId = ev?.id ?? null;
+  }
+  if (!eventId) return null;
+
+  try {
+    return await fetchFromAPI(`/events/${eventId}/prediction/`);
+  } catch {
+    return null;
+  }
 }
