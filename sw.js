@@ -1,5 +1,5 @@
 // ============================================================
-// sw.js – Service Worker con caché offline real (v2.0)
+// sw.js – Service Worker con caché offline tolerante (v2.1)
 // ============================================================
 const CACHE_NAME = 'pizarra-futbolera-v2';
 const CORE_ASSETS = [
@@ -23,7 +23,14 @@ const CORE_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await Promise.allSettled(
+        CORE_ASSETS.map(async (asset) => {
+          const res = await fetch(asset, { cache: 'no-cache' });
+          if (res.ok) await cache.put(asset, res);
+        })
+      );
+    })
   );
   self.skipWaiting();
 });
