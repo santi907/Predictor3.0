@@ -799,7 +799,7 @@ export function getUmbrales(leagueKey) {
 // ============================================================================
 export const CALIBRACION_POR_LIGA = {
   MLS: false,
-  CPA: false,
+  CPA: true,
   BL2DE: false,
   PPT: false,
   // MXL y FL1 quedan con calibración activa (true por defecto)
