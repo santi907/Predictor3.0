@@ -1,13 +1,18 @@
-// app-integracion.js (v4.3 - Cartelera en 1 toque, EV en vivo, Guardado sin duplicados y Backup)
+// app-integracion.js (v4.4 - Conectado 100% con registro.js v12.2 / suertudo_registro_v1)
 import {
   fetchUpcomingLeagueEvents,
   findUpcomingEvent,
   fetchEventOdds,
   resolverNombreEnLista,
 } from './api.js';
-import { generarPicks, ODDS_CAMPO, stakeSugerido } from './picks.js';
+import { generarPicks, stakeSugerido } from './picks.js';
+import {
+  leerRegistro,
+  guardarRegistro,
+  entradaDesdeSimulacion,
+  agregarEntrada,
+} from './registro.js';
 
-const STORAGE_REGISTRO_KEY = 'pizarra_registro_v1';
 const STORAGE_PARAMS_KEY = 'pizarra_params_override';
 const STORAGE_TOKEN_KEY = 'bzzoiro_token';
 let carteleraSeq = 0;
@@ -111,8 +116,7 @@ export async function simularYEvaluarPartido({
   const picks = generarPicks(simData, leagueKey, { ignorarConfig, odds });
   renderizarPicksEV(containerEl, picks, {
     leagueKey,
-    homeTeam: simData.homeTeam,
-    awayTeam: simData.awayTeam,
+    simData,
     eventId: resolvedEventId,
     oddsWarning,
   });
@@ -162,65 +166,48 @@ function renderizarPicksEV(containerEl, picks, meta) {
 export function guardarPicksConCuotas(containerEl) {
   if (!containerEl?.dataset.picksJson) return [];
   const payload = safeParseJson(containerEl.dataset.picksJson, null);
-  if (!payload?.meta || !Array.isArray(payload.picks)) return [];
+  if (!payload?.meta?.simData || !Array.isArray(payload.picks)) return [];
 
   const { meta, picks } = payload;
   const checkedIndices = new Set(
     [...containerEl.querySelectorAll('.pick-check:checked')].map((el) => Number(el.dataset.idx))
   );
 
-  const actuales = safeParseJson(localStorage.getItem(STORAGE_REGISTRO_KEY), []);
-  const listaActual = Array.isArray(actuales) ? actuales : [];
-  const firmasExistentes = new Set(
-    listaActual.map((r) => `${r.liga}|${r.local}|${r.visitante}|${r.pickKey}|${r.estado || ''}`)
-  );
+  const seleccionados = picks.filter((_, idx) => checkedIndices.has(idx));
+  if (!seleccionados.length) return [];
 
   const baseStake = stakeSugerido(meta.leagueKey);
-  const ahora = new Date().toISOString();
+  const guardados = [];
 
-  const nuevos = picks
-    .filter((_, idx) => checkedIndices.has(idx))
-    .map((p) => {
-      const campoOdds = ODDS_CAMPO[p.key] || 'odds_custom';
-      const stakePct = Number.isFinite(p.kelly) && p.kelly > 0 ? p.kelly : baseStake;
-      return {
-        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        createdAt: ahora,
-        eventId: meta.eventId ?? null,
-        liga: meta.leagueKey,
-        local: meta.homeTeam,
-        visitante: meta.awayTeam,
-        pickKey: p.key,
-        mercado: p.mercado,
-        label: p.label,
-        prob: p.prob,
-        cuota: p.cuota ?? null,
-        [campoOdds]: p.cuota ?? null,
-        ev: p.ev ?? null,
-        stakePct,
-        estado: 'pendiente',
-      };
-    })
-    .filter((item) => {
-      const firma = `${item.liga}|${item.local}|${item.visitante}|${item.pickKey}|${item.estado}`;
-      if (firmasExistentes.has(firma)) return false;
-      firmasExistentes.add(firma);
-      return true;
-    });
+  for (const p of seleccionados) {
+    const cuotas = {};
+    if (Number.isFinite(p.cuota) && p.cuota > 1) {
+      cuotas[p.key] = +Number(p.cuota).toFixed(2);
+    }
 
-  if (!nuevos.length) return [];
-  localStorage.setItem(STORAGE_REGISTRO_KEY, JSON.stringify([...nuevos, ...listaActual]));
-  return nuevos;
+    const entrada = entradaDesdeSimulacion(
+      meta.simData,
+      meta.leagueKey,
+      cuotas,
+      [p.key],
+      { esCombinada: false, prePartido: true }
+    );
+    entrada.eventId = meta.eventId ?? null;
+    entrada.stakePct = Number.isFinite(p.kelly) && p.kelly > 0 ? p.kelly : baseStake;
+
+    agregarEntrada(entrada);
+    guardados.push(entrada);
+  }
+
+  return guardados;
 }
 
-export function exportarBackupUnificado(filename = 'pizarra-backup.json', { incluirToken = false } = {}) {
-  const registro = safeParseJson(localStorage.getItem(STORAGE_REGISTRO_KEY), []);
-  const paramsOverride = safeParseJson(localStorage.getItem(STORAGE_PARAMS_KEY), null);
+export function exportarBackupUnificado(filename = 'suertudo-backup.json', { incluirToken = false } = {}) {
   const payload = {
-    version: '4.3',
+    version: '4.4',
     exportedAt: new Date().toISOString(),
-    registro: Array.isArray(registro) ? registro : [],
-    paramsOverride: paramsOverride && typeof paramsOverride === 'object' ? paramsOverride : null,
+    entradas: leerRegistro(),
+    paramsOverride: safeParseJson(localStorage.getItem(STORAGE_PARAMS_KEY), null),
   };
   if (incluirToken) {
     const token = localStorage.getItem(STORAGE_TOKEN_KEY);
@@ -241,8 +228,9 @@ export async function importarBackupUnificado(file) {
   if (!data || typeof data !== 'object') {
     throw new Error('Formato de backup inválido.');
   }
-  if (Array.isArray(data.registro)) {
-    localStorage.setItem(STORAGE_REGISTRO_KEY, JSON.stringify(data.registro));
+  const lista = Array.isArray(data.entradas) ? data.entradas : data.registro;
+  if (Array.isArray(lista)) {
+    guardarRegistro(lista);
   }
   if (data.paramsOverride && typeof data.paramsOverride === 'object') {
     localStorage.setItem(STORAGE_PARAMS_KEY, JSON.stringify(data.paramsOverride));
