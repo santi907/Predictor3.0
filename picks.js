@@ -204,7 +204,6 @@ export function generarPicks(data, ligaKey, { ignorarConfig = false, odds = null
     }
   }
 
-  // Enriquecimiento automático con cuota, EV y stake Kelly/4 si se pasan cuotas
   return picks.map((p) => {
     const campo = ODDS_CAMPO[p.key];
     const cuota = odds ? (odds[campo] ?? odds[p.key] ?? null) : null;
