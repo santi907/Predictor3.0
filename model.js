@@ -1,5 +1,5 @@
 // model.js
-// v5.1: Quita cornerProbs.porEquipo + cooldown de fallback en getDynamicData para cortar reintentos.
+// v5.2: Fix llamada fetchMatchPrediction + guardas en blendConBzzoiro.
 
 import {
   LIGAS, TEAM_STRENGTH_DB, HOME_ADVANTAGE, CORNER_HOME_BIAS, CORNER_HOME_BIAS_LEAGUE,
@@ -152,13 +152,15 @@ export function blendConBzzoiro(ownResult, bzzoiroML) {
   const over35 = Number.isFinite(bzzoiroML.over35) ? mix(ownResult.over35, bzzoiroML.over35) : ownResult.over35;
   const btts = Number.isFinite(bzzoiroML.btts) ? mix(ownResult.btts, bzzoiroML.btts) : ownResult.btts;
 
+  const comp = (v) => (Number.isFinite(v) ? +(100 - v).toFixed(1) : null);
+
   return {
     ...ownResult,
     resultProbs, over15, over25, over35, btts,
-    under15: +(100 - over15).toFixed(1),
-    under25: +(100 - over25).toFixed(1),
-    under35: +(100 - over35).toFixed(1),
-    bttsNo: +(100 - btts).toFixed(1),
+    under15: comp(over15),
+    under25: comp(over25),
+    under35: comp(over35),
+    bttsNo: comp(btts),
     soloModelo,
     mlBlendWeight: +w.toFixed(3),
   };
@@ -249,21 +251,25 @@ export async function simulateMatch(leagueKey, homeTeam, awayTeam, {
   };
 
   let bzzoiroML = null;
-  if (dynamic?.bzzoiroLeagueId) {
-    const pred = await fetchMatchPrediction(dynamic.bzzoiroLeagueId, homeTeam, awayTeam);
-    if (pred?.markets) {
-      bzzoiroML = normalizarML({
-        resultProbs: {
-          local: pred.markets.match_result?.prob_home,
-          empate: pred.markets.match_result?.prob_draw,
-          visitante: pred.markets.match_result?.prob_away,
-        },
-        over15: pred.markets.over_under?.prob_over_15,
-        over25: pred.markets.over_under?.prob_over_25,
-        over35: pred.markets.over_under?.prob_over_35,
-        btts: pred.markets.btts?.prob_yes,
-        confidence: pred.model?.confidence ?? null,
-      });
+  if (!staticOnly && dynamic?.bzzoiroLeagueId) {
+    try {
+      const pred = await fetchMatchPrediction(leagueKey, liga.name, homeTeam, awayTeam);
+      if (pred?.markets) {
+        bzzoiroML = normalizarML({
+          resultProbs: {
+            local: pred.markets.match_result?.prob_home,
+            empate: pred.markets.match_result?.prob_draw,
+            visitante: pred.markets.match_result?.prob_away,
+          },
+          over15: pred.markets.over_under?.prob_over_15,
+          over25: pred.markets.over_under?.prob_over_25,
+          over35: pred.markets.over_under?.prob_over_35,
+          btts: pred.markets.btts?.prob_yes,
+          confidence: pred.model?.confidence ?? null,
+        });
+      }
+    } catch {
+      bzzoiroML = null;
     }
   }
 
