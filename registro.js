@@ -4,6 +4,30 @@ import { LIGAS } from './leagues.js';
 
 export const STORAGE_KEY = 'suertudo_registro_v1';
 
+export const MERCADO_FILTRO = {
+  local: '1X2',
+  empate: '1X2',
+  visitante: '1X2',
+  dc1X: '1X',
+  dcX2: 'X2',
+  over15: 'Over 1.5',
+  over25: 'Over 2.5',
+  over35: 'Over 3.5',
+  under15: 'Under 1.5',
+  under25: 'Under 2.5',
+  under35: 'Under 3.5',
+  bttsSi: 'BTTS Sí',
+  bttsNo: 'BTTS No',
+  homeOver05: 'Over 0.5',
+  homeOver15: 'Over 1.5',
+  awayOver05: 'Over 0.5',
+  awayOver15: 'Over 1.5',
+  c_over75: 'Córners',
+  c_over85: 'Córners',
+  c_over95: 'Córners',
+  combinada: 'default',
+};
+
 function safeParse(raw, fallback) {
   try {
     const parsed = JSON.parse(raw);
