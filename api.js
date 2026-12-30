@@ -164,7 +164,8 @@ export async function resolveLeagueId(leagueKey, leagueDisplayName) {
     if (!match) {
       const candidatas = results.slice(0, 8).map(l => l.name).join(', ') || '(ninguna)';
       throw new Error(
-        `"${leagueDisplayName}" no coincide con Bzzoiro para ${country}. Disponibles: ${candidatas}`
+        `"${leagueDisplayName}" no coincide con ningún nombre de liga que Bzzoiro tiene para ${country}. ` +
+        `Ligas que sí devolvió: ${candidatas}`
       );
     }
     leagueIdCache.set(leagueKey, { id: match.id, failedAt: 0 });
@@ -190,6 +191,7 @@ async function resolveCurrentSeason(bzzoiroLeagueId) {
     return season.id;
   } catch (e) {
     if (e.status === 404) { seasonIdCache.set(bzzoiroLeagueId, null); return null; }
+    console.warn('⚠️ Error resolviendo temporada actual:', e.message);
     return null;
   }
 }
@@ -218,6 +220,7 @@ export async function fetchLeagueDynamicData(leagueKey, leagueDisplayName) {
     const seasonId = await resolveCurrentSeason(bzzoiroLeagueId);
     const query = seasonId ? `?season_id=${seasonId}` : '';
 
+    console.log(`🔍 Obteniendo standings de liga Bzzoiro #${bzzoiroLeagueId}`);
     const data = await fetchFromAPI(`/leagues/${bzzoiroLeagueId}/standings/${query}`);
     const rows = extractRows(data);
     if (rows.length === 0) throw new Error('No se pudieron obtener standings');
@@ -250,23 +253,133 @@ export async function fetchLeagueDynamicData(leagueKey, leagueDisplayName) {
         played: s.played
       };
     }
+    console.log(`✅ Standings OK. Equipos con datos en vivo: ${Object.keys(teamRatings).length}/${rows.length}`);
     const out = { goalsAvg, totalPlayed, cornAvg: null, teamRatings, bzzoiroLeagueId };
     standingsCache.set(leagueKey, { data: out, expiresAt: Date.now() + STANDINGS_TTL_MS, failedAt: 0 });
     return out;
   })();
-
   standingsInFlight.set(leagueKey, task);
-  try {
-    return await task;
-  } catch (e) {
-    standingsCache.set(leagueKey, {
-      data: cached?.data ?? null,
-      expiresAt: 0,
-      failedAt: Date.now(),
-      errorMsg: e.message,
-    });
-    throw e;
-  } finally {
-    standingsInFlight.delete(leagueKey);
-  }
+try {
+return await task;
+} catch (e) {
+standingsCache.set(leagueKey, {
+data: cached?.data ?? null,
+expiresAt: 0,
+failedAt: Date.now(),
+errorMsg: e.message,
+});
+throw e;
+} finally {
+standingsInFlight.delete(leagueKey);
+}
+}
+export async function fetchUpcomingLeagueEvents(leagueKey, leagueDisplayName, dias = 14) {
+const cacheKey = ${leagueKey}_${dias};
+const cached = eventsCache.get(cacheKey);
+if (cached && cached.expiresAt > Date.now()) return cached.events;
+const bzzoiroLeagueId = await resolveLeagueId(leagueKey, leagueDisplayName);
+if (!bzzoiroLeagueId) return [];
+const hoy = new Date();
+const hasta = new Date(hoy.getTime() + dias * 24 * 60 * 60 * 1000);
+const fmt = d => d.toISOString().slice(0, 10);
+const data = await fetchFromAPI(/events/?league_id=${bzzoiroLeagueId}&date_from=${fmt(hoy)}&date_to=${fmt(hasta)}&limit=100);
+const results = data.results || data || [];
+const events = results
+.filter(ev => {
+const st = String(ev.status || '').toLowerCase();
+return !st || st === 'scheduled' || st === 'notstarted' || st === 'ns';
+})
+.map(ev => ({
+id: ev.id,
+date: ev.event_date || ev.date || '',
+home_team: ev.home_team || ev.event?.home_team || '',
+away_team: ev.away_team || ev.event?.away_team || '',
+}))
+.sort((a, b) => new Date(a.date) - new Date(b.date));
+eventsCache.set(cacheKey, { events, expiresAt: Date.now() + 10 * 60 * 1000 });
+return events;
+}
+export async function fetchMatchPrediction(bzzoiroLeagueId, homeTeam, awayTeam) {
+if (!bzzoiroLeagueId) return null;
+const today = new Date();
+const in21 = new Date(today.getTime() + 21 * 24 * 60 * 60 * 1000);
+const fmt = d => d.toISOString().slice(0, 10);
+try {
+const data = await fetchFromAPI(
+/predictions/?league_id=${bzzoiroLeagueId}&date_from=${fmt(today)}&date_to=${fmt(in21)}&limit=100
+);
+const results = data.results || data || [];
+const hTokens = tokens(homeTeam);
+const aTokens = tokens(awayTeam);
+const found = results.find(p => {
+const ehTokens = tokens(p.event?.home_team || '');
+const eaTokens = tokens(p.event?.away_team || '');
+const matchHome = todasLasPalabrasEstan(hTokens, ehTokens) || todasLasPalabrasEstan(ehTokens, hTokens);
+const matchAway = todasLasPalabrasEstan(aTokens, eaTokens) || todasLasPalabrasEstan(eaTokens, aTokens);
+if (!(matchHome && matchAway)) return false;
+const fechaStr = p.event?.event_date || p.event?.date || p.event_date || p.date;
+if (fechaStr) {
+const fechaEv = new Date(fechaStr).getTime();
+if (Number.isFinite(fechaEv)) {
+const diffDias = (fechaEv - today.getTime()) / (1000 * 60 * 60 * 24);
+if (diffDias < -2 || diffDias > 23) return false;
+}
+}
+return true;
+});
+if (!found) return null;
+console.log(🤖 Predicción ML de Bzzoiro encontrada para ${homeTeam} vs ${awayTeam});
+return found;
+} catch (e) {
+console.warn('⚠️ No se pudo obtener predicción ML de Bzzoiro:', e.message);
+return null;
+}
+}
+export async function findUpcomingEvent(bzzoiroLeagueId, homeTeam, awayTeam) {
+if (!bzzoiroLeagueId) return null;
+const hoy = new Date();
+const en14 = new Date(hoy.getTime() + 14 * 24 * 60 * 60 * 1000);
+const fmt = d => d.toISOString().slice(0, 10);
+const data = await fetchFromAPI(/events/?league_id=${bzzoiroLeagueId}&date_from=${fmt(hoy)}&date_to=${fmt(en14)}&limit=100);
+const results = data.results || data || [];
+const hTk = tokens(homeTeam), aTk = tokens(awayTeam);
+return results.find(ev => {
+const eh = tokens(ev.home_team || ev.event?.home_team || '');
+const ea = tokens(ev.away_team || ev.event?.away_team || '');
+const okH = todasLasPalabrasEstan(hTk, eh) || todasLasPalabrasEstan(eh, hTk);
+const okA = todasLasPalabrasEstan(aTk, ea) || todasLasPalabrasEstan(ea, aTk);
+return okH && okA;
+}) || null;
+}
+export async function fetchEventOdds(eventId) {
+return await fetchFromAPI(/events/${eventId}/odds/);
+}
+export function normalizarOddsBzzoiro(raw) {
+const out = {};
+const flat = (raw && typeof raw === 'object' && raw.odds && typeof raw.odds === 'object') ? raw.odds : raw;
+const MAPA = {
+local: ['home_win', 'home'], empate: ['draw', 'x'], visitante: ['away_win', 'away'],
+over15: ['over_15_goals'], under15: ['under_15_goals'],
+over25: ['over_25_goals'], under25: ['under_25_goals'],
+over35: ['over_35_goals'], under35: ['under_35_goals'],
+over45: ['over_45_goals'], under45: ['under_45_goals'],
+bttsSi: ['btts_yes', 'both_teams_to_score_yes'],
+bttsNo: ['btts_no', 'both_teams_to_score_no'],
+homeOver05: ['home_over_05_goals', 'home_team_over_05'],
+homeOver15: ['home_over_15_goals', 'home_team_over_15'],
+awayOver05: ['away_over_05_goals', 'away_team_over_05'],
+awayOver15: ['away_over_15_goals', 'away_team_over_15'],
+c_over75: ['over_75_corners', 'corners_over_75', 'over_7_5_corners', 'corner_over_75', 'total_corners_over_75', 'over_corners_75'],
+c_over85: ['over_85_corners', 'corners_over_85', 'over_8_5_corners', 'total_corners_over_85'],
+c_over95: ['over_95_corners', 'corners_over_95', 'over_9_5_corners', 'total_corners_over_95'],
+c_under95: ['under_95_corners', 'corners_under_95', 'under_9_5_corners', 'total_corners_under_95', 'under_corners_95'],
+c_under105: ['under_105_corners', 'corners_under_105', 'total_corners_under_105'],
+};
+for (const [target, keys] of Object.entries(MAPA)) {
+for (const k of keys) {
+const v = parseFloat(flat?.[k]);
+if (Number.isFinite(v) && v > 1 && v < 1000) { out[target] = +v.toFixed(2); break; }
+}
+}
+return out;
 }
