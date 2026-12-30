@@ -9,6 +9,7 @@ const CORE_ASSETS = [
   './styles.css',
   './manifest.json',
   './app.js',
+  './app-integracion.js',
   './api.js',
   './leagues.js',
   './model.js',
@@ -40,7 +41,6 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
 
-  // Las llamadas a Bzzoiro siempre van directo a la red
   if (request.url.includes('bzzoiro.com')) return;
 
   event.respondWith(
