@@ -1,9 +1,10 @@
 // ============================================================
-// api.js – llamadas a la API externa de Bzzoiro (v4.2)
+// api.js – llamadas a Bzzoiro vía proxy CORS o directa (v4.3)
 // ============================================================
 import { BZZOIRO_COUNTRY, TEAM_ALIASES } from './leagues.js';
 
-const BASE_URL = 'https://bzzoiro.com';
+const DIRECT_BASE_URL = 'https://bzzoiro.com';
+const STORAGE_PROXY_KEY = 'bzzoiro_proxy_url';
 const DEFAULT_TIMEOUT_MS = 12000;
 const DEFAULT_RETRIES = 2;
 
@@ -17,6 +18,17 @@ function getToken() {
   return null;
 }
 
+function getBaseUrl() {
+  if (typeof window !== 'undefined') {
+    if (window.__BZZOIRO_PROXY_URL) return String(window.__BZZOIRO_PROXY_URL).replace(/\/+$/, '');
+    if (window.localStorage) {
+      const saved = localStorage.getItem(STORAGE_PROXY_KEY);
+      if (saved && saved.trim()) return saved.trim().replace(/\/+$/, '');
+    }
+  }
+  return DIRECT_BASE_URL;
+}
+
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
 async function fetchFromAPI(endpoint, {
@@ -24,15 +36,23 @@ async function fetchFromAPI(endpoint, {
   retries = DEFAULT_RETRIES,
 } = {}) {
   const token = getToken();
-  if (!token) throw new Error('Token no configurado. Ingresa tu API key de Bzzoiro.');
+  const baseUrl = getBaseUrl();
+  const usingProxy = baseUrl !== DIRECT_BASE_URL;
+
+  if (!token && !usingProxy) {
+    throw new Error('Token no configurado. Ingresa tu API key de Bzzoiro.');
+  }
 
   let ultimoError = null;
   for (let intento = 0; intento <= retries; intento++) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const res = await fetch(`${BASE_URL}${endpoint}`, {
-        headers: { 'Authorization': `Token ${token}` },
+      const headers = {};
+      if (token) headers['Authorization'] = `Token ${token}`;
+
+      const res = await fetch(`${baseUrl}${endpoint}`, {
+        headers,
         signal: ctrl.signal,
       });
       clearTimeout(timer);
@@ -46,9 +66,14 @@ async function fetchFromAPI(endpoint, {
     } catch (e) {
       clearTimeout(timer);
       if (e.status && e.status >= 400 && e.status < 500 && e.status !== 429) throw e;
+      const isNetworkOrCors = e instanceof TypeError || e.name === 'AbortError';
       ultimoError = e.name === 'AbortError'
         ? new Error(`Timeout tras ${timeoutMs}ms en ${endpoint}`)
-        : e;
+        : (isNetworkOrCors && !usingProxy
+          ? new Error(`CORS/red bloqueada en ${baseUrl}. Configura bzzoiro_proxy_url.`)
+          : e);
+      // Sin proxy, reintentar un fetch bloqueado por CORS solo duplica el error en consola
+      if (isNetworkOrCors && !usingProxy) throw ultimoError;
     }
     if (intento < retries) await sleep(400 * (2 ** intento));
   }
