@@ -1,5 +1,7 @@
 // model.js
-// v5.2: Fix llamada fetchMatchPrediction + guardas en blendConBzzoiro.
+// v5: Quita cornerProbs.porEquipo (córners por equipo) — se calculaba en cada
+//     simulación pero ningún archivo del proyecto lo leía. totalCorners sigue
+//     igual, solo se sacó el desglose local/visitante que no se usaba.
 
 import {
   LIGAS, TEAM_STRENGTH_DB, HOME_ADVANTAGE, CORNER_HOME_BIAS, CORNER_HOME_BIAS_LEAGUE,
@@ -11,30 +13,22 @@ import * as stats from './stats.js';
 import { fetchLeagueDynamicData, fetchMatchPrediction, buscarEquipoEn } from './api.js';
 
 const CACHE_TTL_MS = 60 * 60 * 1000;
-const FAIL_COOLDOWN_MS = 5 * 60 * 1000;
 const dynamicCache = {};
 const LAMBDA_MIN = 0.12, LAMBDA_MAX = 4.2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 async function getDynamicData(leagueKey, leagueDisplayName) {
   const now = Date.now();
-  const entry = dynamicCache[leagueKey];
-  if (entry?.data && (now - entry.timestamp < CACHE_TTL_MS)) {
-    return entry.data;
-  }
-  if (entry?.failedAt && (now - entry.failedAt < FAIL_COOLDOWN_MS)) {
-    return entry.data || null;
+  if (dynamicCache[leagueKey] && (now - dynamicCache[leagueKey].timestamp < CACHE_TTL_MS)) {
+    return dynamicCache[leagueKey].data;
   }
   try {
     const data = await fetchLeagueDynamicData(leagueKey, leagueDisplayName);
-    dynamicCache[leagueKey] = { data, timestamp: now, failedAt: 0 };
+    dynamicCache[leagueKey] = { data, timestamp: now };
     return data;
   } catch (e) {
-    if (!entry?.failedAt || (now - entry.failedAt >= FAIL_COOLDOWN_MS)) {
-      console.warn('Fallback a datos estáticos:', e.message);
-    }
-    dynamicCache[leagueKey] = { data: entry?.data || null, timestamp: entry?.timestamp || 0, failedAt: now };
-    return entry?.data || null;
+    console.warn('Fallback a datos estáticos:', e.message);
+    return dynamicCache[leagueKey]?.data || null;
   }
 }
 
@@ -126,6 +120,9 @@ function normalizarML(ml) {
   };
 }
 
+// Mezcla el resultado propio con el ML de Bzzoiro (si está disponible), ponderando
+// por la confianza que Bzzoiro reporta, con un techo de ML_MAX_WEIGHT (leagues.js).
+// Antes bzzoiroML se traía y solo se mostraba en una card — nunca entraba al cálculo.
 export function blendConBzzoiro(ownResult, bzzoiroML) {
   if (!bzzoiroML) return { ...ownResult, soloModelo: null, mlBlendWeight: 0 };
 
@@ -152,15 +149,13 @@ export function blendConBzzoiro(ownResult, bzzoiroML) {
   const over35 = Number.isFinite(bzzoiroML.over35) ? mix(ownResult.over35, bzzoiroML.over35) : ownResult.over35;
   const btts = Number.isFinite(bzzoiroML.btts) ? mix(ownResult.btts, bzzoiroML.btts) : ownResult.btts;
 
-  const comp = (v) => (Number.isFinite(v) ? +(100 - v).toFixed(1) : null);
-
   return {
     ...ownResult,
     resultProbs, over15, over25, over35, btts,
-    under15: comp(over15),
-    under25: comp(over25),
-    under35: comp(over35),
-    bttsNo: comp(btts),
+    under15: +(100 - over15).toFixed(1),
+    under25: +(100 - over25).toFixed(1),
+    under35: +(100 - over35).toFixed(1),
+    bttsNo: +(100 - btts).toFixed(1),
     soloModelo,
     mlBlendWeight: +w.toFixed(3),
   };
@@ -240,7 +235,7 @@ export async function simulateMatch(leagueKey, homeTeam, awayTeam, {
     under35: 100 - stats.plattCalibrate(mk.over35, 'goals35'),
     btts: stats.plattCalibrate(mk.btts, 'btts'),
     bttsNo: 100 - stats.plattCalibrate(mk.btts, 'btts'),
-
+    
     homeOver05: stats.plattCalibrate(mk.homeOver05, 'goals15'),
     homeOver15: stats.plattCalibrate(mk.homeOver15, 'goals25'),
     awayOver05: stats.plattCalibrate(mk.awayOver05, 'goals15'),
@@ -251,25 +246,21 @@ export async function simulateMatch(leagueKey, homeTeam, awayTeam, {
   };
 
   let bzzoiroML = null;
-  if (!staticOnly && dynamic?.bzzoiroLeagueId) {
-    try {
-      const pred = await fetchMatchPrediction(leagueKey, liga.name, homeTeam, awayTeam);
-      if (pred?.markets) {
-        bzzoiroML = normalizarML({
-          resultProbs: {
-            local: pred.markets.match_result?.prob_home,
-            empate: pred.markets.match_result?.prob_draw,
-            visitante: pred.markets.match_result?.prob_away,
-          },
-          over15: pred.markets.over_under?.prob_over_15,
-          over25: pred.markets.over_under?.prob_over_25,
-          over35: pred.markets.over_under?.prob_over_35,
-          btts: pred.markets.btts?.prob_yes,
-          confidence: pred.model?.confidence ?? null,
-        });
-      }
-    } catch {
-      bzzoiroML = null;
+  if (dynamic?.bzzoiroLeagueId) {
+    const pred = await fetchMatchPrediction(dynamic.bzzoiroLeagueId, homeTeam, awayTeam);
+    if (pred?.markets) {
+      bzzoiroML = normalizarML({
+        resultProbs: {
+          local: pred.markets.match_result?.prob_home,
+          empate: pred.markets.match_result?.prob_draw,
+          visitante: pred.markets.match_result?.prob_away,
+        },
+        over15: pred.markets.over_under?.prob_over_15,
+        over25: pred.markets.over_under?.prob_over_25,
+        over35: pred.markets.over_under?.prob_over_35,
+        btts: pred.markets.btts?.prob_yes,
+        confidence: pred.model?.confidence ?? null,
+      });
     }
   }
 

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pizarra Analítica — Simulador de resultados</title>
-
+  
   <!-- CONFIGURACIÓN PWA -->
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#00d97e">
@@ -48,14 +48,6 @@
           ⚠️ Sin calibración guardada (corre backtest primero)
         </div>
       </div>
-
-      <div class="field">
-        <label for="upcoming-match-select">Cartelera rápida (próximos 14 días)</label>
-        <select id="upcoming-match-select">
-          <option value="">Selecciona una liga con API key para ver cartelera...</option>
-        </select>
-      </div>
-
       <div class="field-row">
         <div class="field">
           <label for="home-team-select">Local</label>
@@ -72,23 +64,6 @@
     <section id="results" class="results" style="display:none;">
       <h2 class="panel-title">Predicciones</h2>
       <div id="predictions-content"></div>
-      <div id="picks-ev-container" style="margin-top:12px;"></div>
-      <button id="save-picks-btn" type="button" class="btn-primary" style="margin-top:10px;">
-        Guardar seleccionados con cuota
-      </button>
-      <div id="save-picks-status" style="font-size:0.85rem; margin-top:6px; color:var(--chalk-dim);"></div>
-    </section>
-
-    <section class="panel">
-      <h2 class="panel-title">Sincronización PC ↔ Celular</h2>
-      <div class="input-row" style="gap:8px; flex-wrap:wrap;">
-        <button id="export-backup-btn" type="button">Exportar JSON</button>
-        <label for="import-backup-input" class="btn-secondary" style="cursor:pointer; padding:8px 12px; border:1px solid currentColor; border-radius:6px;">
-          Importar JSON
-        </label>
-        <input type="file" id="import-backup-input" accept="application/json" style="display:none;">
-      </div>
-      <div id="backup-status" style="font-size:0.82rem; margin-top:6px; color:var(--chalk-dim);"></div>
     </section>
 
     <section class="panel">
@@ -96,7 +71,6 @@
       <div class="tools-list">
         <a href="backtest.html">🎯 Backtest contra partidos reales</a>
         <a href="walkforward.html">🧭 Walk-forward (backtest sin trampa)</a>
-        <a href="comparar-modelos.html">⚖️ Comparar modelos (Poisson vs Elo vs mercado)</a>
         <a href="analizar-liga.html">🔬 Analizar liga (mover de rojo a amarillo)</a>
         <a href="registro.html">📝 Registro de predicciones (prueba real)</a>
         <a href="dashboard.html">📊 Dashboard de rendimiento</a>
@@ -109,130 +83,6 @@
   </div>
 
   <script type="module" src="app.js"></script>
-
-  <!-- INTEGRACIÓN PASO 5: CARTELERA, EV EN VIVO Y BACKUP -->
-  <script type="module">
-    import { LIGAS } from './leagues.js';
-    import {
-      cargarCarteleraLiga,
-      simularYEvaluarPartido,
-      guardarPicksConCuotas,
-      exportarBackupUnificado,
-      importarBackupUnificado,
-    } from './app-integracion.js';
-
-    const leagueSel = document.getElementById('league-select');
-    const upcomingSel = document.getElementById('upcoming-match-select');
-    const homeSel = document.getElementById('home-team-select');
-    const awaySel = document.getElementById('away-team-select');
-    const simBtn = document.getElementById('simulate-btn');
-    const resultsSec = document.getElementById('results');
-    const predictionsEl = document.getElementById('predictions-content');
-    const picksContainer = document.getElementById('picks-ev-container');
-    const savePicksBtn = document.getElementById('save-picks-btn');
-    const saveStatus = document.getElementById('save-picks-status');
-    const exportBtn = document.getElementById('export-backup-btn');
-    const importInput = document.getElementById('import-backup-input');
-    const backupStatus = document.getElementById('backup-status');
-
-    let selectedEventId = null;
-    let ultimaFirmaSim = '';
-    let evaluandoEnCurso = false;
-
-    function getEquiposLiga(key) {
-      const liga = LIGAS[key];
-      if (!liga) return [];
-      if (Array.isArray(liga.teams)) return liga.teams;
-      if (liga.teams && typeof liga.teams === 'object') return Object.keys(liga.teams);
-      return [...new Set([...homeSel.options].map(o => o.value).filter(Boolean))];
-    }
-
-    async function refrescarCartelera() {
-      const key = leagueSel?.value;
-      if (!key || !LIGAS[key]) return;
-      selectedEventId = null;
-      await cargarCarteleraLiga({
-        leagueKey: key,
-        leagueName: LIGAS[key].name || key,
-        equipos: getEquiposLiga(key),
-        selectEl: upcomingSel,
-        homeSelect: homeSel,
-        awaySelect: awaySel,
-        onSimular: (partido) => {
-          selectedEventId = partido.id ?? null;
-          homeSel.dispatchEvent(new Event('change', { bubbles: true }));
-          simBtn?.click();
-        },
-      });
-    }
-
-    leagueSel?.addEventListener('change', () => {
-      setTimeout(refrescarCartelera, 150);
-    });
-
-    async function evaluarUltimaSimulacion() {
-      if (evaluandoEnCurso || resultsSec.style.display === 'none') return;
-      const sim = window.__ultimaSimulacion;
-      if (!sim?.data) return;
-
-      const key = sim.leagueKey || leagueSel.value;
-      const firma = `${key}|${sim.data.homeTeam}|${sim.data.awayTeam}|${sim.seq ?? ''}`;
-      if (firma === ultimaFirmaSim) return;
-
-      evaluandoEnCurso = true;
-      ultimaFirmaSim = firma;
-      try {
-        await simularYEvaluarPartido({
-          leagueKey: key,
-          leagueName: LIGAS[key]?.name || key,
-          simData: sim.data,
-          containerEl: picksContainer,
-          eventId: selectedEventId,
-        });
-      } finally {
-        evaluandoEnCurso = false;
-      }
-    }
-
-    const observer = new MutationObserver(() => {
-      evaluarUltimaSimulacion();
-    });
-
-    if (predictionsEl) {
-      observer.observe(predictionsEl, {
-        childList: true,
-        subtree: true,
-      });
-    }
-
-    savePicksBtn?.addEventListener('click', () => {
-      const guardados = guardarPicksConCuotas(picksContainer);
-      saveStatus.textContent = guardados.length
-        ? `✅ Se guardaron ${guardados.length} pick(s) con su cuota en el registro.`
-        : '⚠️ Marca al menos un pick para guardar.';
-    });
-
-    exportBtn?.addEventListener('click', () => {
-      exportarBackupUnificado(
-        `suertudo-backup-${new Date().toISOString().slice(0, 10)}.json`,
-        { incluirToken: true }
-      );
-      backupStatus.textContent = '✅ Backup JSON descargado.';
-    });
-
-    importInput?.addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        await importarBackupUnificado(file);
-        backupStatus.textContent = '✅ Backup restaurado. Recarga la página si cambiaste calibraciones.';
-      } catch (err) {
-        backupStatus.textContent = `❌ Error al importar: ${err.message}`;
-      } finally {
-        e.target.value = '';
-      }
-    });
-  </script>
 
   <!-- REGISTRO DEL SERVICE WORKER -->
   <script>

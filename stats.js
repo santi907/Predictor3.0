@@ -104,7 +104,7 @@ export function calcGoalMarkets(lH, lA, leagueKey, rhoOverride) {
     const grid = scoreGrid(lH, lA, rho);
     let pH = 0, pD = 0, pA = 0, btts = 0;
     const totales = new Array(2 * MAX_GOLES + 1).fill(0);
-
+    
     let home0 = 0, home1 = 0, away0 = 0, away1 = 0;
 
     for (let h = 0; h <= MAX_GOLES; h++) {
@@ -113,7 +113,7 @@ export function calcGoalMarkets(lH, lA, leagueKey, rhoOverride) {
             if (h > a) pH += p; else if (h === a) pD += p; else pA += p;
             if (h > 0 && a > 0) btts += p;
             totales[h + a] += p;
-
+            
             if (h === 0) home0 += p;
             if (h === 1) home1 += p;
             if (a === 0) away0 += p;
