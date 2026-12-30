@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pizarra Analítica — Simulador de resultados</title>
-  
+
   <!-- CONFIGURACIÓN PWA -->
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#00d97e">
@@ -127,6 +127,7 @@
     const awaySel = document.getElementById('away-team-select');
     const simBtn = document.getElementById('simulate-btn');
     const resultsSec = document.getElementById('results');
+    const predictionsEl = document.getElementById('predictions-content');
     const picksContainer = document.getElementById('picks-ev-container');
     const savePicksBtn = document.getElementById('save-picks-btn');
     const saveStatus = document.getElementById('save-picks-status');
@@ -135,6 +136,8 @@
     const backupStatus = document.getElementById('backup-status');
 
     let selectedEventId = null;
+    let ultimaFirmaSim = '';
+    let evaluandoEnCurso = false;
 
     function getEquiposLiga(key) {
       const liga = LIGAS[key];
@@ -167,24 +170,36 @@
       setTimeout(refrescarCartelera, 150);
     });
 
-    // Escucha cuando app.js publique window.__ultimaSimulacion = { leagueKey, data }
-    const observer = new MutationObserver(async () => {
-      if (resultsSec.style.display === 'none') return;
+    async function evaluarUltimaSimulacion() {
+      if (evaluandoEnCurso || resultsSec.style.display === 'none') return;
       const sim = window.__ultimaSimulacion;
       if (!sim?.data) return;
+
       const key = sim.leagueKey || leagueSel.value;
-      const ligaName = LIGAS[key]?.name || key;
-      await simularYEvaluarPartido({
-        leagueKey: key,
-        leagueName: ligaName,
-        simData: sim.data,
-        containerEl: picksContainer,
-        eventId: selectedEventId,
-      });
+      const firma = `${key}|${sim.data.homeTeam}|${sim.data.awayTeam}|${sim.seq ?? ''}`;
+      if (firma === ultimaFirmaSim) return;
+
+      evaluandoEnCurso = true;
+      ultimaFirmaSim = firma;
+      try {
+        await simularYEvaluarPartido({
+          leagueKey: key,
+          leagueName: LIGAS[key]?.name || key,
+          simData: sim.data,
+          containerEl: picksContainer,
+          eventId: selectedEventId,
+        });
+      } finally {
+        evaluandoEnCurso = false;
+      }
+    }
+
+    const observer = new MutationObserver(() => {
+      evaluarUltimaSimulacion();
     });
 
-    if (document.getElementById('predictions-content')) {
-      observer.observe(document.getElementById('predictions-content'), {
+    if (predictionsEl) {
+      observer.observe(predictionsEl, {
         childList: true,
         subtree: true,
       });
@@ -210,6 +225,8 @@
         backupStatus.textContent = '✅ Backup restaurado. Recarga la página si cambiaste calibraciones.';
       } catch (err) {
         backupStatus.textContent = `❌ Error al importar: ${err.message}`;
+      } finally {
+        e.target.value = '';
       }
     });
   </script>
