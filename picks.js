@@ -1,5 +1,4 @@
-```javascript
-// picks.js (v8.0 - Soporte completo para Goles por Equipo, Córners y Kelly/4)
+// picks.js (v8.1 - Soporte completo para Goles por Equipo, Córners, EV y Kelly/4)
 
 import { LIGAS, getUmbrales, SHRINK_ALPHA, KELLY_FRACTION, STAKE_MAX_PCT, getFiltroEV } from './leagues.js';
 import { shrinkHaciaBase } from './calibrate.js';
@@ -112,7 +111,7 @@ export function hitPick(key, real) {
   }
 }
 
-export function generarPicks(data, ligaKey, { ignorarConfig = false } = {}) {
+export function generarPicks(data, ligaKey, { ignorarConfig = false, odds = null } = {}) {
   const picks = [];
   if (!ignorarConfig && getBettingConfig(ligaKey).status === 'red') return [];
   if (data.sinRating && data.sinRating.length > 0) return [];
@@ -205,7 +204,27 @@ export function generarPicks(data, ligaKey, { ignorarConfig = false } = {}) {
     }
   }
 
-  return picks;
+  // Enriquecimiento automático con cuota, EV y stake Kelly/4 si se pasan cuotas
+  return picks.map((p) => {
+    const campo = ODDS_CAMPO[p.key];
+    const cuota = odds ? (odds[campo] ?? odds[p.key] ?? null) : null;
+    if (!Number.isFinite(cuota) || cuota <= 1) {
+      return {
+        ...p,
+        cuota: null,
+        ev: null,
+        filtro: getFiltroEV(p.mercado),
+        pasa: false,
+        kelly: null,
+      };
+    }
+    const val = valorPick(p.prob, cuota, p.mercado);
+    return {
+      ...p,
+      cuota,
+      ...val,
+    };
+  });
 }
 
 export function textoUmbrales(ligaKey) {
