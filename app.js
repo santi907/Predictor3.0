@@ -1,4 +1,4 @@
-// app-integracion.js (v4.2 - Cartelera en 1 toque, EV en vivo, Guardado y Backup)
+// app-integracion.js (v4.3 - Cartelera en 1 toque, EV en vivo, Guardado sin duplicados y Backup)
 import {
   fetchUpcomingLeagueEvents,
   findUpcomingEvent,
@@ -9,6 +9,7 @@ import { generarPicks, ODDS_CAMPO, stakeSugerido } from './picks.js';
 
 const STORAGE_REGISTRO_KEY = 'pizarra_registro_v1';
 const STORAGE_PARAMS_KEY = 'pizarra_params_override';
+const STORAGE_TOKEN_KEY = 'bzzoiro_token';
 let carteleraSeq = 0;
 
 function escapeHtml(value) {
@@ -170,6 +171,10 @@ export function guardarPicksConCuotas(containerEl) {
 
   const actuales = safeParseJson(localStorage.getItem(STORAGE_REGISTRO_KEY), []);
   const listaActual = Array.isArray(actuales) ? actuales : [];
+  const firmasExistentes = new Set(
+    listaActual.map((r) => `${r.liga}|${r.local}|${r.visitante}|${r.pickKey}|${r.estado || ''}`)
+  );
+
   const baseStake = stakeSugerido(meta.leagueKey);
   const ahora = new Date().toISOString();
 
@@ -177,6 +182,7 @@ export function guardarPicksConCuotas(containerEl) {
     .filter((_, idx) => checkedIndices.has(idx))
     .map((p) => {
       const campoOdds = ODDS_CAMPO[p.key] || 'odds_custom';
+      const stakePct = Number.isFinite(p.kelly) && p.kelly > 0 ? p.kelly : baseStake;
       return {
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         createdAt: ahora,
@@ -191,9 +197,15 @@ export function guardarPicksConCuotas(containerEl) {
         cuota: p.cuota ?? null,
         [campoOdds]: p.cuota ?? null,
         ev: p.ev ?? null,
-        stakePct: p.kelly ?? baseStake,
+        stakePct,
         estado: 'pendiente',
       };
+    })
+    .filter((item) => {
+      const firma = `${item.liga}|${item.local}|${item.visitante}|${item.pickKey}|${item.estado}`;
+      if (firmasExistentes.has(firma)) return false;
+      firmasExistentes.add(firma);
+      return true;
     });
 
   if (!nuevos.length) return [];
@@ -201,15 +213,19 @@ export function guardarPicksConCuotas(containerEl) {
   return nuevos;
 }
 
-export function exportarBackupUnificado(filename = 'pizarra-backup.json') {
+export function exportarBackupUnificado(filename = 'pizarra-backup.json', { incluirToken = false } = {}) {
   const registro = safeParseJson(localStorage.getItem(STORAGE_REGISTRO_KEY), []);
   const paramsOverride = safeParseJson(localStorage.getItem(STORAGE_PARAMS_KEY), null);
   const payload = {
-    version: '4.2',
+    version: '4.3',
     exportedAt: new Date().toISOString(),
     registro: Array.isArray(registro) ? registro : [],
     paramsOverride: paramsOverride && typeof paramsOverride === 'object' ? paramsOverride : null,
   };
+  if (incluirToken) {
+    const token = localStorage.getItem(STORAGE_TOKEN_KEY);
+    if (token) payload.bzzoiroToken = token;
+  }
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -230,6 +246,9 @@ export async function importarBackupUnificado(file) {
   }
   if (data.paramsOverride && typeof data.paramsOverride === 'object') {
     localStorage.setItem(STORAGE_PARAMS_KEY, JSON.stringify(data.paramsOverride));
+  }
+  if (typeof data.bzzoiroToken === 'string' && data.bzzoiroToken.trim()) {
+    localStorage.setItem(STORAGE_TOKEN_KEY, data.bzzoiroToken.trim());
   }
   return data;
 }
