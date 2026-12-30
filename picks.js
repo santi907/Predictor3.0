@@ -1,10 +1,5 @@
-// picks.js
-// v7:
-//  - Whitelist EXACTA (antes 'includes' dejaba pasar 1X2 si la liga tenía solo 1X/X2).
-//  - Córners, Unders y BTTS No ahora respetan la whitelist.
-//  - generarPicks(data, liga, { ignorarConfig }) para analizar ligas rojas con la MISMA política.
-//  - hitPick / ODDS_CAMPO compartidos con backtest.js y analizar-liga.html.
-//  - valorPick (EV + Kelly/4).
+```javascript
+// picks.js (v8.0 - Soporte completo para Goles por Equipo, Córners y Kelly/4)
 
 import { LIGAS, getUmbrales, SHRINK_ALPHA, KELLY_FRACTION, STAKE_MAX_PCT, getFiltroEV } from './leagues.js';
 import { shrinkHaciaBase } from './calibrate.js';
@@ -23,6 +18,7 @@ const ALIAS_WL = {
   'btts': 'btts si',
   'corners totales': 'corners',
   'doble oportunidad': 'dc', 'doble': 'dc',
+  'goles equipo': 'goles por equipo',
 };
 function normMercado(m) { const n = norm(m); return ALIAS_WL[n] || n; }
 
@@ -34,6 +30,7 @@ export function esMercadoValido(ligaKey, mercado) {
   const m = normMercado(mercado);
   if (wl.has(m)) return true;
   if ((m === '1x' || m === 'x2') && wl.has('dc')) return true;
+  if ((m === 'over 0.5' || m === 'goles equipo') && (wl.has('goles por equipo') || wl.has('over 1.5'))) return true;
   return false;
 }
 
@@ -82,6 +79,8 @@ export const ODDS_CAMPO = {
   over15: 'odds_over15', over25: 'odds_over25', over35: 'odds_over35',
   under15: 'odds_under15', under25: 'odds_under25', under35: 'odds_under35',
   bttsSi: 'odds_btts_si', bttsNo: 'odds_btts_no',
+  homeOver05: 'odds_home_over05', homeOver15: 'odds_home_over15',
+  awayOver05: 'odds_away_over05', awayOver15: 'odds_away_over15',
 };
 
 export function hitPick(key, real) {
@@ -102,6 +101,10 @@ export function hitPick(key, real) {
     case 'under35': return t < 3.5;
     case 'bttsSi': return gl > 0 && gv > 0;
     case 'bttsNo': return !(gl > 0 && gv > 0);
+    case 'homeOver05': return gl > 0.5;
+    case 'homeOver15': return gl > 1.5;
+    case 'awayOver05': return gv > 0.5;
+    case 'awayOver15': return gv > 1.5;
     case 'c_over75': return cn == null ? null : cn > 7.5;
     case 'c_over85': return cn == null ? null : cn > 8.5;
     case 'c_over95': return cn == null ? null : cn > 9.5;
@@ -148,6 +151,18 @@ export function generarPicks(data, ligaKey, { ignorarConfig = false } = {}) {
     if (l.prob != null && l.prob >= U.umbralGoles && permite(l.mercado)) {
       picks.push({ key: l.key, label: l.label, prob: l.prob, mercado: l.mercado });
       break;
+    }
+  }
+
+  const equipoOvers = [
+    { key: 'homeOver15', label: `${data.homeTeam} > 1.5 goles`, prob: data.homeOver15, mercado: 'Over 1.5' },
+    { key: 'homeOver05', label: `${data.homeTeam} > 0.5 goles`, prob: data.homeOver05, mercado: 'Over 0.5' },
+    { key: 'awayOver15', label: `${data.awayTeam} > 1.5 goles`, prob: data.awayOver15, mercado: 'Over 1.5' },
+    { key: 'awayOver05', label: `${data.awayTeam} > 0.5 goles`, prob: data.awayOver05, mercado: 'Over 0.5' },
+  ];
+  for (const eq of equipoOvers) {
+    if (eq.prob != null && eq.prob >= Math.max(72, U.umbralGoles) && permite('Goles por equipo')) {
+      picks.push({ key: eq.key, label: eq.label, prob: eq.prob, mercado: eq.mercado });
     }
   }
 
@@ -199,7 +214,7 @@ export function textoUmbrales(ligaKey) {
   return (
     'Umbrales ' + ligaKey + ': ' +
     '1X2 ≥' + U.umbral1x2 + '% (alto ≥' + umbral1x2Alto + '%) · ' +
-    'DC ≥' + U.umbralDC + '% · ' +
+    'DC ≥' + (U.umbralDC ?? 68) + '% · ' +
     'Goles ≥' + U.umbralGoles + '% · ' +
     'BTTS ≥' + U.umbralBtss + '% · ' +
     'Córners ≥' + U.umbralCorners + '%'
