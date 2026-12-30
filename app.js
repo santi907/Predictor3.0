@@ -1,4 +1,4 @@
-// app-integracion.js (Paso 5 - Cartelera en 1 toque, EV en vivo, Guardado y Backup)
+// app-integracion.js (v4.2 - Cartelera en 1 toque, EV en vivo, Guardado y Backup)
 import {
   fetchUpcomingLeagueEvents,
   findUpcomingEvent,
@@ -8,11 +8,26 @@ import {
 import { generarPicks, ODDS_CAMPO, stakeSugerido } from './picks.js';
 
 const STORAGE_REGISTRO_KEY = 'pizarra_registro_v1';
+const STORAGE_PARAMS_KEY = 'pizarra_params_override';
+let carteleraSeq = 0;
 
-/**
- * Carga en un <select> los próximos partidos de la liga seleccionada.
- * @param {object} ctx - { leagueKey, leagueName, equipos, selectEl, homeSelect, awaySelect, onSimular }
- */
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function safeParseJson(raw, fallback) {
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export async function cargarCarteleraLiga({
   leagueKey,
   leagueName,
@@ -23,10 +38,13 @@ export async function cargarCarteleraLiga({
   onSimular,
 }) {
   if (!selectEl) return;
+  const seq = ++carteleraSeq;
   selectEl.innerHTML = '<option value="">Cargando próximos partidos...</option>';
 
   try {
     const eventos = await fetchUpcomingLeagueEvents(leagueKey, leagueName, 14);
+    if (seq !== carteleraSeq) return;
+
     if (!eventos.length) {
       selectEl.innerHTML = '<option value="">Sin partidos próximos (14 días)</option>';
       return;
@@ -45,22 +63,25 @@ export async function cargarCarteleraLiga({
 
     selectEl.onchange = async () => {
       if (!selectEl.value) return;
-      const partido = JSON.parse(selectEl.value);
-      if (homeSelect) homeSelect.value = partido.home;
-      if (awaySelect) awaySelect.value = partido.away;
+      const partido = safeParseJson(selectEl.value, null);
+      if (!partido) return;
+
+      if (homeSelect && [...homeSelect.options].some((o) => o.value === partido.home)) {
+        homeSelect.value = partido.home;
+      }
+      if (awaySelect && [...awaySelect.options].some((o) => o.value === partido.away)) {
+        awaySelect.value = partido.away;
+      }
       if (typeof onSimular === 'function') {
         await onSimular(partido);
       }
     };
   } catch (err) {
-    selectEl.innerHTML = `<option value="">Error de cartelera: ${err.message}</option>`;
+    if (seq !== carteleraSeq) return;
+    selectEl.innerHTML = `<option value="">Error de cartelera: ${escapeHtml(err.message)}</option>`;
   }
 }
 
-/**
- * Obtiene cuotas de Bzzoiro (si existe el evento), genera picks con EV/Kelly/4
- * y renderiza tarjetas listas para seleccionar y guardar.
- */
 export async function simularYEvaluarPartido({
   leagueKey,
   leagueName,
@@ -71,6 +92,7 @@ export async function simularYEvaluarPartido({
 }) {
   let odds = null;
   let resolvedEventId = eventId;
+  let oddsWarning = null;
 
   try {
     if (!resolvedEventId) {
@@ -80,8 +102,9 @@ export async function simularYEvaluarPartido({
     if (resolvedEventId) {
       odds = await fetchEventOdds(resolvedEventId);
     }
-  } catch {
+  } catch (err) {
     odds = null;
+    oddsWarning = err?.message || 'Sin cuotas en vivo';
   }
 
   const picks = generarPicks(simData, leagueKey, { ignorarConfig, odds });
@@ -90,9 +113,10 @@ export async function simularYEvaluarPartido({
     homeTeam: simData.homeTeam,
     awayTeam: simData.awayTeam,
     eventId: resolvedEventId,
+    oddsWarning,
   });
 
-  return { eventId: resolvedEventId, odds, picks };
+  return { eventId: resolvedEventId, odds, picks, oddsWarning };
 }
 
 function renderizarPicksEV(containerEl, picks, meta) {
@@ -100,44 +124,52 @@ function renderizarPicksEV(containerEl, picks, meta) {
 
   if (!picks.length) {
     containerEl.innerHTML = '<p class="muted">Sin picks que superen los umbrales de esta liga.</p>';
+    containerEl.dataset.picksJson = '';
     return;
   }
 
-  containerEl.innerHTML = picks
-    .map((p, idx) => {
-      const badgeClass = p.pasa ? 'pick-card pick-ev-ok' : 'pick-card';
-      const cuotaTxt = p.cuota != null ? `@${p.cuota.toFixed(2)}` : 'Sin cuota';
-      const evTxt = p.ev != null ? `EV ${p.ev.toFixed(3)} (min ${p.filtro})` : 'EV N/D';
-      const kellyTxt = p.kelly != null ? `Kelly/4: ${p.kelly}%` : '';
+  const aviso = meta.oddsWarning
+    ? `<div style="font-size:0.78rem;opacity:0.8;margin-bottom:6px;">⚠️ ${escapeHtml(meta.oddsWarning)}</div>`
+    : '';
 
-      return `
-        <label class="${badgeClass}" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;border:1px solid ${p.pasa ? '#16a34a' : '#334155'};background:${p.pasa ? 'rgba(22,163,74,0.12)' : 'transparent'};margin-bottom:8px;">
-          <input type="checkbox" class="pick-check" data-idx="${idx}" ${p.pasa ? 'checked' : ''} />
-          <div style="flex:1;">
-            <strong>${p.label}</strong>
-            <div style="font-size:0.85rem;opacity:0.9;">
-              Prob: ${p.prob}% · ${cuotaTxt} · ${evTxt} ${kellyTxt ? `· <b>${kellyTxt}</b>` : ''}
+  containerEl.innerHTML =
+    aviso +
+    picks
+      .map((p, idx) => {
+        const badgeClass = p.pasa ? 'pick-card pick-ev-ok' : 'pick-card';
+        const cuotaTxt = p.cuota != null ? `@${Number(p.cuota).toFixed(2)}` : 'Sin cuota';
+        const evTxt = p.ev != null ? `EV ${Number(p.ev).toFixed(3)} (min ${p.filtro})` : 'EV N/D';
+        const kellyTxt = p.kelly != null ? `Kelly/4: ${p.kelly}%` : '';
+
+        return `
+          <label class="${badgeClass}" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;border:1px solid ${p.pasa ? '#16a34a' : '#334155'};background:${p.pasa ? 'rgba(22,163,74,0.12)' : 'transparent'};margin-bottom:8px;">
+            <input type="checkbox" class="pick-check" data-idx="${idx}" ${p.pasa ? 'checked' : ''} />
+            <div style="flex:1;">
+              <strong>${escapeHtml(p.label)}</strong>
+              <div style="font-size:0.85rem;opacity:0.9;">
+                Prob: ${escapeHtml(p.prob)}% · ${cuotaTxt} · ${evTxt} ${kellyTxt ? `· <b>${escapeHtml(kellyTxt)}</b>` : ''}
+              </div>
             </div>
-          </div>
-        </label>
-      `;
-    })
-    .join('');
+          </label>
+        `;
+      })
+      .join('');
 
   containerEl.dataset.picksJson = JSON.stringify({ meta, picks });
 }
 
-/**
- * Guarda en localStorage los picks marcados, ya incluyendo su cuota real y stake sugerido.
- */
 export function guardarPicksConCuotas(containerEl) {
   if (!containerEl?.dataset.picksJson) return [];
-  const { meta, picks } = JSON.parse(containerEl.dataset.picksJson);
+  const payload = safeParseJson(containerEl.dataset.picksJson, null);
+  if (!payload?.meta || !Array.isArray(payload.picks)) return [];
+
+  const { meta, picks } = payload;
   const checkedIndices = new Set(
     [...containerEl.querySelectorAll('.pick-check:checked')].map((el) => Number(el.dataset.idx))
   );
 
-  const actuales = JSON.parse(localStorage.getItem(STORAGE_REGISTRO_KEY) || '[]');
+  const actuales = safeParseJson(localStorage.getItem(STORAGE_REGISTRO_KEY), []);
+  const listaActual = Array.isArray(actuales) ? actuales : [];
   const baseStake = stakeSugerido(meta.leagueKey);
   const ahora = new Date().toISOString();
 
@@ -164,19 +196,19 @@ export function guardarPicksConCuotas(containerEl) {
       };
     });
 
-  localStorage.setItem(STORAGE_REGISTRO_KEY, JSON.stringify([...nuevos, ...actuales]));
+  if (!nuevos.length) return [];
+  localStorage.setItem(STORAGE_REGISTRO_KEY, JSON.stringify([...nuevos, ...listaActual]));
   return nuevos;
 }
 
-/**
- * Exporta un JSON unificado para mover registro y token entre Windows y celular.
- */
 export function exportarBackupUnificado(filename = 'pizarra-backup.json') {
+  const registro = safeParseJson(localStorage.getItem(STORAGE_REGISTRO_KEY), []);
+  const paramsOverride = safeParseJson(localStorage.getItem(STORAGE_PARAMS_KEY), null);
   const payload = {
-    version: '4.1',
+    version: '4.2',
     exportedAt: new Date().toISOString(),
-    registro: JSON.parse(localStorage.getItem(STORAGE_REGISTRO_KEY) || '[]'),
-    paramsOverride: JSON.parse(localStorage.getItem('pizarra_params_override') || 'null'),
+    registro: Array.isArray(registro) ? registro : [],
+    paramsOverride: paramsOverride && typeof paramsOverride === 'object' ? paramsOverride : null,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -187,17 +219,17 @@ export function exportarBackupUnificado(filename = 'pizarra-backup.json') {
   URL.revokeObjectURL(url);
 }
 
-/**
- * Restaura un backup JSON previamente exportado.
- */
 export async function importarBackupUnificado(file) {
   const text = await file.text();
   const data = JSON.parse(text);
+  if (!data || typeof data !== 'object') {
+    throw new Error('Formato de backup inválido.');
+  }
   if (Array.isArray(data.registro)) {
     localStorage.setItem(STORAGE_REGISTRO_KEY, JSON.stringify(data.registro));
   }
   if (data.paramsOverride && typeof data.paramsOverride === 'object') {
-    localStorage.setItem('pizarra_params_override', JSON.stringify(data.paramsOverride));
+    localStorage.setItem(STORAGE_PARAMS_KEY, JSON.stringify(data.paramsOverride));
   }
   return data;
 }
