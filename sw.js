@@ -1,37 +1,34 @@
-```javascript
-const CACHE_NAME = 'pizarra-futbolera-v4';
-const ASSETS = [
+// ============================================================
+// sw.js – Service Worker con caché offline real (v2.0)
+// ============================================================
+const CACHE_NAME = 'pizarra-futbolera-v2';
+const CORE_ASSETS = [
   './',
   './index.html',
   './registro.html',
-  './backtest.html',
-  './walkforward.html',
   './styles.css',
   './manifest.json',
-  './api.js',
   './app.js',
+  './api.js',
   './leagues.js',
   './model.js',
-  './stats.js',
   './picks.js',
   './ratings.js',
-  './calibrate.js',
-  './auto-calibrate.js',
+  './stats.js',
   './registro.js',
   './clv.js',
-  './roi-ci.js',
-  './params.json'
+  './params.json',
 ];
 
-self.addEventListener('install', (e) => {
-  e.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
   );
   self.skipWaiting();
 });
 
-self.addEventListener('activate', (e) => {
-  e.waitUntil(
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
     )
@@ -39,18 +36,22 @@ self.addEventListener('activate', (e) => {
   self.clients.claim();
 });
 
-self.addEventListener('fetch', (e) => {
-  if (e.request.url.includes('sports.bzzoiro.com')) {
-    e.respondWith(fetch(e.request));
-    return;
-  }
-  e.respondWith(
-    fetch(e.request)
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  // Las llamadas a Bzzoiro siempre van directo a la red
+  if (request.url.includes('bzzoiro.com')) return;
+
+  event.respondWith(
+    fetch(request)
       .then((res) => {
-        const clone = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(e.request, clone));
+        if (res && res.status === 200) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+        }
         return res;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => caches.match(request))
   );
 });
